@@ -27,7 +27,7 @@
         path: /etc/ssh/sshd_config.d/00-baseline.conf
         line: "PermitRootLogin no"
         state: present
-        check_mode: true
+      check_mode: true
       register: result
       failed_when: result.changed
 
@@ -36,7 +36,7 @@
         path: /etc/ssh/sshd_config.d/00-baseline.conf
         line: "Port 2222"
         state: present
-        check_mode: true
+      check_mode: true
       register: result
       failed_when: result.changed
 
@@ -45,7 +45,7 @@
         path: /etc/ssh/sshd_config.d/00-baseline.conf
         line: "PasswordAuthentication no"
         state: present
-        check_mode: true
+      check_mode: true
       register: result
       failed_when: result.changed
 

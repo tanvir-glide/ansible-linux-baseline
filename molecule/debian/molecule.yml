@@ -31,4 +31,3 @@ provisioner:
 
 verifier:
   name: ansible
-
