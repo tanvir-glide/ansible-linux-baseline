@@ -6,6 +6,7 @@
   when:
     - ansible_facts['distribution'] == "Ubuntu"
     - not linux_baseline_is_container
+    - lookup('env', 'GITHUB_ACTIONS') != 'true'
   tags: system
 
 - name: Install zram
