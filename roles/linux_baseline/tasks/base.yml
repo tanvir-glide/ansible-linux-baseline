@@ -26,3 +26,23 @@
     state: present
     update_cache: true
   tags: packages
+
+- name: Check if a reboot is required (Debian)
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: linux_baseline_reboot_required
+  when: ansible_facts['os_family'] == "Debian"
+
+# shortcut: reboots the host in mid-run, put it behind a variable before this role manages production hosts
+- name: Reboot to load the new kernel (Debian)
+  ansible.builtin.reboot:
+  register: linux_baseline_rebooted
+  when:
+    - ansible_facts['os_family'] == "Debian"
+    - not linux_baseline_is_container
+    - linux_baseline_reboot_required.stat.exists
+
+- name: Refresh facts after reboot
+  ansible.builtin.setup:
+    gather_subset: min
+  when: linux_baseline_rebooted is changed

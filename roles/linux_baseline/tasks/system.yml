@@ -1,8 +1,18 @@
 ---
+- name: Install zram kernel modules (Ubuntu)
+  ansible.builtin.apt:
+    name: "linux-modules-extra-{{ ansible_facts['kernel'] }}"
+    state: present
+  when:
+    - ansible_facts['distribution'] == "Ubuntu"
+    - not linux_baseline_is_container
+  tags: system
+
 - name: Install zram
   ansible.builtin.package:
     name: "{{ linux_baseline_zram_package }}"
     state: present
+  when: not linux_baseline_is_container
   tags: system
 
 - name: Reload systemd daemon
@@ -15,8 +25,9 @@
     name: "{{ linux_baseline_zram_service }}"
     state: started
     enabled: true
-  when: lookup('env', 'GITHUB_ACTIONS') != 'true'
-  failed_when: false
+  when:
+    - lookup('env', 'GITHUB_ACTIONS') != 'true'
+    - not linux_baseline_is_container
   tags: system
 
 - name: Disable and remove swap.img
