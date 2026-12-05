@@ -16,6 +16,7 @@
   ansible.posix.firewalld:
     service: "{{ item }}"
     permanent: true
+    immediate: true
     state: enabled
   loop:
     - http
@@ -28,6 +29,7 @@
     zone: trusted
     interface: tailscale0
     permanent: true
+    immediate: true
     state: enabled
   tags: security
 
@@ -35,5 +37,6 @@
   ansible.posix.firewalld:
     rich_rule: 'rule family="ipv4" source address="0.0.0.0/0" port port="{{ linux_baseline_ssh_port }}" protocol="tcp" limit value="5/m" accept'
     permanent: true
+    immediate: true
     state: enabled
   tags: security
