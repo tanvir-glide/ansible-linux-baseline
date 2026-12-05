@@ -188,7 +188,7 @@ brew install ansible
 Then install the required collections:
 
 ```bash
-ansible-galaxy collection install ansible.posix community.general
+ansible-galaxy collection install -r requirements.yml
 ```
 
 ---
