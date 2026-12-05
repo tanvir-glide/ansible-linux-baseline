@@ -41,7 +41,7 @@
 - name: Remove swap.img from fstab
   ansible.builtin.lineinfile:
     path: /etc/fstab
-    regexp: ".*swap.img*"
+    regexp: '^\s*/swap\.img\b'
     state: absent
   when: ansible_facts['os_family'] == "Debian"
   tags: system
