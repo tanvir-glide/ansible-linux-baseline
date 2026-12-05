@@ -38,7 +38,6 @@
     state: started
     enabled: true
   when: lookup('env', 'GITHUB_ACTIONS') != 'true'
-  failed_when: false
   tags: tailscale
 
 - name: Tailscale skipped in CI env
