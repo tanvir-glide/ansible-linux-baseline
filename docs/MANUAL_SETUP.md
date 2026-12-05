@@ -40,12 +40,13 @@ sudo dnf update -y
 
 ```bash
 # Debian/Ubuntu
-sudo apt install -y curl git vim openssh-server ufw fail2ban \
-  unattended-upgrades apt-listchanges auditd
+sudo apt install -y curl git btop vim openssh-server ufw fail2ban \
+  python3-systemd unattended-upgrades apt-listchanges auditd libpam-tmpdir
 
 # Rocky/AlmaLinux
-sudo dnf install -y curl git vim openssh-server firewalld fail2ban \
-  dnf-automatic audit
+sudo dnf install -y epel-release
+sudo dnf install -y curl git btop vim openssh-server firewalld fail2ban \
+  python3-systemd dnf-automatic audit
 ```
 
 ---
@@ -136,8 +137,6 @@ Host servername
 ```bash
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
-sudo ufw allow 80/tcp
-sudo ufw allow 443/tcp
 sudo ufw limit 2222/tcp
 sudo ufw allow in on tailscale0
 sudo ufw enable
@@ -148,11 +147,8 @@ sudo ufw status verbose
 
 ```bash
 sudo systemctl enable --now firewalld
-sudo firewall-cmd --permanent --add-service=http
-sudo firewall-cmd --permanent --add-service=https
-sudo firewall-cmd --permanent --add-port=2222/tcp
 sudo firewall-cmd --permanent --zone=trusted --add-interface=tailscale0
-sudo firewall-cmd --permanent --remove-service=ssh
+sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="0.0.0.0/0" port port="2222" protocol="tcp" limit value="5/m" accept'
 sudo firewall-cmd --reload
 ```
 
@@ -191,9 +187,8 @@ sudo systemctl restart fail2ban
 # Debian/Ubuntu - enable via debconf
 sudo dpkg-reconfigure -plow unattended-upgrades
 
-# Rocky/AlmaLinux - security updates only
-sudo sed -i 's/^upgrade_type.*/upgrade_type = security/' /etc/dnf/automatic.conf
-sudo systemctl enable --now dnf-automatic.timer
+# Rocky/AlmaLinux - enable timer
+sudo systemctl enable --now dnf-automatic-install.timer
 ```
 
 ---
@@ -226,8 +221,8 @@ sudo nano /etc/sysctl.d/99-custom.conf
 ```ini
 # Network: IPv4
 net.ipv4.tcp_syncookies = 1
-net.ipv4.conf.all.rp_filter = 1
-net.ipv4.conf.default.rp_filter = 1
+net.ipv4.conf.all.rp_filter = 2
+net.ipv4.conf.default.rp_filter = 2
 net.ipv4.conf.all.accept_redirects = 0
 net.ipv4.conf.default.accept_redirects = 0
 net.ipv4.conf.all.send_redirects = 0
