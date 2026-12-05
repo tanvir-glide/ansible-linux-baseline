@@ -51,6 +51,10 @@ After a successful run the server will have:
 │   └── MANUAL_SETUP.md
 ├── LICENSE
 ├── molecule
+│   ├── debian
+│   │   ├── converge.yml
+│   │   ├── molecule.yml
+│   │   └── verify.yml
 │   ├── rocky
 │   │   ├── converge.yml
 │   │   ├── molecule.yml
@@ -61,8 +65,11 @@ After a successful run the server will have:
 │       └── verify.yml
 ├── playbook.yml
 ├── README.md
+├── requirements.yml
 └── roles
     └── linux_baseline
+        ├── defaults
+        │   └── main.yml
         ├── handlers
         │   └── main.yml
         ├── tasks
@@ -73,9 +80,11 @@ After a successful run the server will have:
         │   ├── security_firewalld.yml
         │   ├── security_ufw.yml
         │   ├── security.yml
+        │   ├── selinux.yml
         │   ├── ssh.yml
         │   ├── system.yml
-        │   └── tailscale.yml
+        │   ├── tailscale.yml
+        │   └── updates.yml
         └── vars
             ├── debian.yml
             ├── main.yml
