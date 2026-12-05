@@ -49,3 +49,26 @@
         name: sshd
       register: ssh_service
       failed_when: not (ssh_service.status.ActiveState == "active" and ssh_service.status.UnitFileState == "enabled")
+
+    - name: Read runtime rich rules
+      ansible.builtin.command: firewall-cmd --list-rich-rules
+      register: runtime_rules
+      changed_when: false
+
+    - name: Read permanent rich rules
+      ansible.builtin.command: firewall-cmd --permanent --list-rich-rules
+      register: permanent_rules
+      changed_when: false
+
+    - name: Read runtime trusted zone interfaces
+      ansible.builtin.command: firewall-cmd --zone=trusted --list-interfaces
+      register: trusted_interfaces
+      changed_when: false
+
+    - name: Assert SSH rule is both saved and enforced
+      ansible.builtin.assert:
+        that:
+          - permanent_rules.stdout is search('port="2222"')
+          - runtime_rules.stdout is search('port="2222"')
+          - "'tailscale0' in trusted_interfaces.stdout"
+        fail_msg: "A firewalld rule is missing from the runtime rules or the permanent rules"
