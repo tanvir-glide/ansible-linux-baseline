@@ -1,0 +1,18 @@
+---
+- name: Enable dnf-automatic timer
+  ansible.builtin.systemd:
+    name: dnf-automatic-install.timer
+    state: started
+    enabled: true
+  when: ansible_facts['os_family'] == "RedHat"
+  tags: security
+
+- name: Configure automatic updates (Debian)
+  when: ansible_facts['os_family'] == "Debian"
+  block:
+    - name: Enable automatic security updates
+      ansible.builtin.debconf:
+        name: unattended-upgrades
+        question: unattended-upgrades/enable_auto_updates
+        value: "true"
+        vtype: boolean

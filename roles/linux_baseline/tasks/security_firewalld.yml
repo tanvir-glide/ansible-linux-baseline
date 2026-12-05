@@ -37,29 +37,3 @@
     permanent: true
     state: enabled
   tags: security
-
-- name: Enable dnf-automatic timer
-  ansible.builtin.systemd:
-    name: dnf-automatic-install.timer
-    state: started
-    enabled: true
-  when: ansible_facts['os_family'] == "RedHat"
-  tags: security
-
-- name: Ensure policycoreutils-python-utils is installed (Required for SELinux management)
-  ansible.builtin.dnf:
-    name: policycoreutils-python-utils
-    state: present
-  when:
-    - ansible_facts['os_family'] == "RedHat"
-    - ansible_facts['selinux']['status'] == "enabled"
-
-- name: Allow SSH to use port 2222 in SELinux
-  community.general.seport:
-    ports: "{{ linux_baseline_ssh_port }}"
-    proto: tcp
-    setype: ssh_port_t
-    state: present
-  when:
-    - ansible_facts['os_family'] == "RedHat"
-    - ansible_facts['selinux']['status'] == "enabled"

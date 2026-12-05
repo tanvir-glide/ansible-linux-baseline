@@ -34,12 +34,8 @@
     proto: tcp
   tags: security
 
-- name: Configure automatic updates (Debian)
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled
   when: ansible_facts['os_family'] == "Debian"
-  block:
-    - name: Enable automatic security updates
-      ansible.builtin.debconf:
-        name: unattended-upgrades
-        question: unattended-upgrades/enable_auto_updates
-        value: "true"
-        vtype: boolean
+  tags: security
