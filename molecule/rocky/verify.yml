@@ -72,3 +72,20 @@
           - runtime_rules.stdout is search('port="2222"')
           - "'tailscale0' in trusted_interfaces.stdout"
         fail_msg: "A firewalld rule is missing from the runtime rules or the permanent rules"
+
+    - name: Read dnf-automatic upgrade type
+      ansible.builtin.command: grep -E '^\s*upgrade_type' /etc/dnf/automatic.conf
+      register: upgrade_type
+      changed_when: false
+
+    - name: Read dnf-automatic timer state
+      ansible.builtin.systemd:
+        name: dnf-automatic-install.timer
+      register: updates_timer
+
+    - name: Assert that only security updates install automatically
+      ansible.builtin.assert:
+        that:
+          - upgrade_type.stdout is search('security')
+          - updates_timer.status.UnitFileState == "enabled"
+        fail_msg: "dnf-automatic is not limited to security updates, or its timer is off"
