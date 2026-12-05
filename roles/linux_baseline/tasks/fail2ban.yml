@@ -1,10 +1,4 @@
 ---
-- name: Install fail2ban
-  ansible.builtin.package:
-    name: fail2ban
-    state: present
-  tags: security
-
 - name: Configure fail2ban
   ansible.builtin.copy:
     dest: /etc/fail2ban/jail.d/sshd.conf
