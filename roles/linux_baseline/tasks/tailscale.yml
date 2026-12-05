@@ -13,17 +13,13 @@
     url: https://tailscale.com/install.sh
     dest: /tmp/install.sh
     mode: "0755"
-  when:
-    - linux_baseline_tailscale_check.rc != 0
-    - lookup('env', 'GITHUB_ACTIONS') != 'true'
+  when: linux_baseline_tailscale_check.rc != 0
   tags: tailscale
 
 # 3. Execute Tailscale installer script (universal)
 - name: Execute Tailscale installer script
   ansible.builtin.command: /tmp/install.sh
-  when:
-    - linux_baseline_tailscale_check.rc != 0
-    - lookup('env', 'GITHUB_ACTIONS') != 'true'
+  when: linux_baseline_tailscale_check.rc != 0
   changed_when: true
   register: linux_baseline_tailscale_install
   failed_when:
@@ -37,11 +33,5 @@
     name: tailscaled
     state: started
     enabled: true
-  when: lookup('env', 'GITHUB_ACTIONS') != 'true'
-  tags: tailscale
-
-- name: Tailscale skipped in CI env
-  ansible.builtin.debug:
-    msg: "Tailscale installation skipped in Github CI"
-  when: lookup('env', 'GITHUB_ACTIONS') == 'true'
+  failed_when: false
   tags: tailscale

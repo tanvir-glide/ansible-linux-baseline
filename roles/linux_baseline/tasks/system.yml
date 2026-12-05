@@ -6,7 +6,6 @@
   when:
     - ansible_facts['distribution'] == "Ubuntu"
     - not linux_baseline_is_container
-    - lookup('env', 'GITHUB_ACTIONS') != 'true'
   tags: system
 
 - name: Install zram
@@ -26,9 +25,7 @@
     name: "{{ linux_baseline_zram_service }}"
     state: started
     enabled: true
-  when:
-    - lookup('env', 'GITHUB_ACTIONS') != 'true'
-    - not linux_baseline_is_container
+  when: not linux_baseline_is_container
   tags: system
 
 - name: Disable and remove swap.img
