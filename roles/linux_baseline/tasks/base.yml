@@ -39,7 +39,7 @@
     - ansible_facts['os_family'] == "Debian"
     - not linux_baseline_is_container
     - linux_baseline_reboot_required.stat.exists
-    - linux_baseline_reboot_on_kernel_update | default(false) | bool
+    - linux_baseline_reboot_on_kernel_update | bool
 
 - name: Refresh facts after reboot
   ansible.builtin.setup:

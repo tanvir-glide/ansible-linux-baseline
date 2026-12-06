@@ -217,13 +217,15 @@ Create a hosts.ini file in the project root:
 
 ### 4. Configure your variables
 
-Open `roles/linux_baseline/vars/main.yml` and set your values:
+Open `roles/linux_baseline/defaults/main.yml` and set your values:
 
 ```yaml
 linux_baseline_username: "your_username"             # Primary user on the server
 linux_baseline_pub_key: "~/.ssh/id_ed25519.pub"      # Path to ssh public key
 linux_baseline_ssh_port: "2222"                      # Set your custom ssh port
 ```
+
+> You can also set these variables in your inventory. Inventory values override the defaults. You then do not need to edit the role.
 
 > Note: If linux_baseline_username is left as your_username, the user-creation and key-deploy steps are skipped
 

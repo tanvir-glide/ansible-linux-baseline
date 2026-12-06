@@ -167,12 +167,12 @@ Create `/etc/fail2ban/jail.d/sshd.conf`:
 ```ini
 [sshd]
 enabled  = true
+backend  = systemd
 port     = 2222
-filter   = sshd
-logpath  = /var/log/auth.log
 maxretry = 5
 bantime  = 24h
 findtime = 10m
+ignoreip = 127.0.0.1/8 ::1 100.64.0.0/10
 ```
 
 ```bash
@@ -187,7 +187,8 @@ sudo systemctl restart fail2ban
 # Debian/Ubuntu - enable via debconf
 sudo dpkg-reconfigure -plow unattended-upgrades
 
-# Rocky/AlmaLinux - enable timer
+# Rocky/AlmaLinux - security updates only
+sudo sed -i 's/^upgrade_type.*/upgrade_type = security/' /etc/dnf/automatic.conf
 sudo systemctl enable --now dnf-automatic-install.timer
 ```
 
