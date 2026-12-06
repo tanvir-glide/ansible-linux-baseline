@@ -75,16 +75,16 @@ After a successful run the server will have:
         ├── tasks
         │   ├── base.yml
         │   ├── fail2ban.yml
+        │   ├── firewall_debian.yml
+        │   ├── firewall_redhat.yml
         │   ├── lynis.yml
         │   ├── main.yml
-        │   ├── security_firewalld.yml
-        │   ├── security_ufw.yml
-        │   ├── security.yml
         │   ├── selinux.yml
         │   ├── ssh.yml
         │   ├── system.yml
         │   ├── tailscale.yml
-        │   └── updates.yml
+        │   ├── updates_debian.yml
+        │   └── updates_redhat.yml
         └── vars
             ├── debian.yml
             ├── main.yml
@@ -245,10 +245,12 @@ ansible-playbook -i hosts.ini playbook.yml
 | -----------| --------------------------------|
 | packages  | System update + base packages  |
 | ssh       | SSH hardening + key deployment |
-| security  | ufw/firewalld + fail2ban       |
+| security  | ufw/firewalld, fail2ban, automatic updates, SELinux |
 | tailscale | Mesh VPN service               |
 | lynis     | Lynis audit suggestions        |
 | system    | zram + swapfile removal        |
+
+> Base packages install on every run, whatever tag you choose. A tag-limited run on a new host then has all the packages it needs. The system upgrade and the reboot check run only on a full run and with `--tags packages`.
 
 ``` bash
 # Security hardening only

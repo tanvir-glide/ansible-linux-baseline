@@ -1,13 +1,13 @@
 ---
-- name: Setting UFW
+- name: Deny incoming traffic by default
   community.general.ufw:
-    direction: "{{ item.direction }}"
-    policy: "{{ item.policy }}"
-  loop:
-    - { direction: "incoming", policy: "deny" }
-    - { direction: "outgoing", policy: "allow" }
-  tags: security
-  # noqa: args[module]
+    default: deny
+    direction: incoming
+
+- name: Allow outgoing traffic by default
+  community.general.ufw:
+    default: allow
+    direction: outgoing
 
 - name: Allow OpenWeb Traffic Ports
   community.general.ufw:
@@ -18,24 +18,19 @@
     - "80"
     - "443"
   when: linux_baseline_allow_web_ports | bool
-  tags: security
 
 - name: Allow tailscale interface
   community.general.ufw:
     rule: allow
     interface: tailscale0
     direction: in
-  tags: security
 
 - name: Rate-limit SSH custom port
   community.general.ufw:
     rule: limit
     port: "{{ linux_baseline_ssh_port }}"
     proto: tcp
-  tags: security
 
 - name: Enable UFW
   community.general.ufw:
     state: enabled
-  when: ansible_facts['os_family'] == "Debian"
-  tags: security

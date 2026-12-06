@@ -3,14 +3,12 @@
   ansible.builtin.package:
     name: firewalld
     state: present
-  tags: security
 
 - name: Start and enable firewalld
   ansible.builtin.systemd:
     name: firewalld
     state: started
     enabled: true
-  tags: security
 
 - name: Allow HTTP/HTTPS
   ansible.posix.firewalld:
@@ -22,7 +20,6 @@
     - http
     - https
   when: linux_baseline_allow_web_ports | bool
-  tags: security
 
 - name: Allow Tailscale
   ansible.posix.firewalld:
@@ -31,7 +28,6 @@
     permanent: true
     immediate: true
     state: enabled
-  tags: security
 
 - name: Rate limit SSH
   ansible.posix.firewalld:
@@ -39,4 +35,3 @@
     permanent: true
     immediate: true
     state: enabled
-  tags: security

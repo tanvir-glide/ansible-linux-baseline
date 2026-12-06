@@ -13,11 +13,9 @@
       findtime = 10m
       ignoreip = 127.0.0.1/8 ::1 100.64.0.0/10
   notify: Restart fail2ban service
-  tags: security
 
 - name: Start fail2ban
   ansible.builtin.systemd:
     name: fail2ban
     state: started
     enabled: true
-  tags: security
