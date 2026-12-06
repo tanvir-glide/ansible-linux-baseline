@@ -54,3 +54,13 @@
         name: ssh
       register: ssh_service
       failed_when: not (ssh_service.status.ActiveState == "active" and ssh_service.status.UnitFileState == "enabled")
+
+    - name: Read fail2ban sshd jail status
+      ansible.builtin.command: fail2ban-client status sshd
+      register: f2b_status
+      changed_when: false
+
+    - name: Assert that the fail2ban sshd jail is active
+      ansible.builtin.assert:
+        that: f2b_status.stdout is search('Status for the jail')
+        fail_msg: "The fail2ban sshd jail is not active"
