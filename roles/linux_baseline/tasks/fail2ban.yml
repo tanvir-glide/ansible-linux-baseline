@@ -15,18 +15,6 @@
   notify: Restart fail2ban service
   tags: security
 
-- name: Set permissions on auth.log
-  ansible.builtin.file:
-    path: "{{ linux_baseline_auth_log }}"
-    state: touch
-    owner: root
-    group: adm
-    mode: "0640"
-    modification_time: preserve
-    access_time: preserve
-  when: ansible_facts['os_family'] == "Debian"
-  tags: security
-
 - name: Start fail2ban
   ansible.builtin.systemd:
     name: fail2ban
