@@ -7,20 +7,17 @@
     state: present
     update_cache: true
   when: ansible_facts['os_family'] == "Debian"
-  tags: lynis
 
 - name: Ensuring apt-listchanges is installed for change tracking [PKGS-7388]
   ansible.builtin.apt:
     name: apt-listchanges
     state: present
   when: ansible_facts['os_family'] == "Debian"
-  tags: lynis
 
 - name: Ensuring auditd is installed
   ansible.builtin.package:
     name: "{{ linux_baseline_audit_package }}"
     state: present
-  tags: lynis
 
 - name: Configure apt-listchanges for non-interactive automation
   ansible.builtin.debconf:
@@ -29,7 +26,6 @@
     value: "false"
     vtype: select
   when: ansible_facts['os_family'] == "Debian"
-  tags: lynis
 
 # ==================
 # UNIVERSAL TASKS
@@ -42,7 +38,6 @@
     remote_src: true
     force: false
     mode: "0644"
-  tags: lynis
 
 - name: Restrict system crontab permission [FILE-7524]
   ansible.builtin.file:
@@ -53,7 +48,6 @@
     group: root
     modification_time: preserve
     access_time: preserve
-  tags: lynis
 
 # ==================
 # KERNEL PARAMETERS
@@ -99,4 +93,3 @@
       fs.protected_regular = 2
       fs.suid_dumpable = 0
   notify: Reload sysctl
-  tags: lynis

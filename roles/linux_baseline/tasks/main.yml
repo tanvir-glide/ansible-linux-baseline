@@ -3,38 +3,45 @@
   ansible.builtin.include_vars: "{{ ansible_facts['os_family'] | lower }}.yml"
   tags: always
 
-- name: Run base configuration
-  ansible.builtin.include_tasks: base.yml
-  tags: always
+- name: Base packages and updates
+  ansible.builtin.import_tasks: base.yml
+  tags: packages
 
-- name: Apply security baseline (depending on distro)
-  ansible.builtin.include_tasks: security.yml
+- name: Configure firewall
+  ansible.builtin.include_tasks:
+    file: "firewall_{{ ansible_facts['os_family'] | lower }}.yml"
+    apply:
+      tags: security
   tags: security
 
 - name: Install and configure fail2ban
-  ansible.builtin.include_tasks: fail2ban.yml
+  ansible.builtin.import_tasks: fail2ban.yml
   tags: security
 
 - name: Download & Install tailscale
-  ansible.builtin.include_tasks: tailscale.yml
+  ansible.builtin.import_tasks: tailscale.yml
   tags: tailscale
 
 - name: Apply SSH hardening
-  ansible.builtin.include_tasks: ssh.yml
+  ansible.builtin.import_tasks: ssh.yml
   tags: ssh
 
 - name: Run system tweaks
-  ansible.builtin.include_tasks: system.yml
+  ansible.builtin.import_tasks: system.yml
   tags: system
 
 - name: Apply Lynis patches
-  ansible.builtin.include_tasks: lynis.yml
+  ansible.builtin.import_tasks: lynis.yml
   tags: lynis
 
 - name: Configure automatic updates
-  ansible.builtin.include_tasks: updates.yml
+  ansible.builtin.include_tasks:
+    file: "updates_{{ ansible_facts['os_family'] | lower }}.yml"
+    apply:
+      tags: security
   tags: security
 
 - name: Configure SELinux
-  ansible.builtin.include_tasks: selinux.yml
+  ansible.builtin.import_tasks: selinux.yml
+  when: ansible_facts['os_family'] == "RedHat"
   tags: security

@@ -6,19 +6,16 @@
   when:
     - ansible_facts['distribution'] == "Ubuntu"
     - not linux_baseline_is_container
-  tags: system
 
 - name: Install zram
   ansible.builtin.package:
     name: "{{ linux_baseline_zram_package }}"
     state: present
   when: not linux_baseline_is_container
-  tags: system
 
 - name: Reload systemd daemon
   ansible.builtin.systemd:
     daemon_reload: true
-  tags: system
 
 - name: Ensuring zram is up and running
   ansible.builtin.systemd:
@@ -26,14 +23,12 @@
     state: started
     enabled: true
   when: not linux_baseline_is_container
-  tags: system
 
 - name: Disable and remove swap.img
   ansible.builtin.command: swapoff /swap.img
   failed_when: false
   changed_when: false
   when: ansible_facts['os_family'] == "Debian"
-  tags: system
 
 - name: Remove swap.img from fstab
   ansible.builtin.lineinfile:
@@ -41,11 +36,9 @@
     regexp: '^\s*/swap\.img\b'
     state: absent
   when: ansible_facts['os_family'] == "Debian"
-  tags: system
 
 - name: Delete swapfile
   ansible.builtin.file:
     path: /swap.img
     state: absent
   when: ansible_facts['os_family'] == "Debian"
-  tags: system
