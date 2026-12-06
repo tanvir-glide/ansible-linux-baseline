@@ -21,7 +21,7 @@
   loop:
     - http
     - https
-  when: linux_baseline_allow_web_ports | default(false) | bool
+  when: linux_baseline_allow_web_ports | bool
   tags: security
 
 - name: Allow Tailscale

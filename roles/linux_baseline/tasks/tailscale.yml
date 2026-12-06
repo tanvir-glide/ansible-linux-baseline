@@ -33,5 +33,4 @@
     name: tailscaled
     state: started
     enabled: true
-  failed_when: false
   tags: tailscale
