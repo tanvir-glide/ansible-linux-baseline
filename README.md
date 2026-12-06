@@ -8,8 +8,8 @@ A minimal, opinionated Ansible playbook for hardening a fresh ubuntu/rocky serve
 ![Security Hardened](https://img.shields.io/badge/Security-Hardened-brightgreen?style=flat-square&logo=linuxfoundation&logoColor=white)
 ![Tailscale](https://img.shields.io/badge/Tailscale-Integrated-5B49E9?style=flat-square&logo=tailscale&logoColor=white)
 ![Firewall](https://img.shields.io/badge/Firewall-UFW%20%2B%20Fail2Ban-blue?style=flat-square&logo=shautomatik&logoColor=white)
-![CI](https://github.com/Tanvir101cmd/ansible-linux-baseline/actions/workflows/test-playbook.yml/badge.svg)
-![CI](https://github.com/Tanvir101cmd/ansible-linux-baseline/actions/workflows/molecule.yml/badge.svg)
+![CI](https://github.com/tanvir-glide/ansible-linux-baseline/actions/workflows/test-playbook.yml/badge.svg)
+![CI](https://github.com/tanvir-glide/ansible-linux-baseline/actions/workflows/molecule.yml/badge.svg)
 
 ## Table of Contents
 
@@ -287,7 +287,7 @@ ansible-playbook -i hosts.ini playbook.yml --skip-tags system
 
 This playbook is tested using [Molecule](https://ansible.readthedocs.io/projects/molecule/) with podman as the container driver. Tests run automatically on every push via GitHub Actions.
 
-[![Molecule CI](https://github.com/Tanvir101cmd/ansible-linux-baseline/actions/workflows/molecule.yml/badge.svg)](https://github.com/Tanvir101cmd/ansible-linux-baseline/actions/workflows/molecule.yml)
+[![Molecule CI](https://github.com/tanvir-glide/ansible-linux-baseline/actions/workflows/molecule.yml/badge.svg)](https://github.com/tanvir-glide/ansible-linux-baseline/actions/workflows/molecule.yml)
 
 ### Test matrix
 
@@ -323,4 +323,4 @@ This playbook is tested using [Molecule](https://ansible.readthedocs.io/projects
 
 This project is licensed under the **MIT License** - see the [LICENSE](./LICENSE) file for details.
 
-Copyright (c) 2026 [@Tanvir101cmd](https://github.com/Tanvir101cmd)
+Copyright (c) 2026 [@tanvir-glide](https://github.com/tanvir-glide)
