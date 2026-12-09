@@ -24,21 +24,41 @@
     enabled: true
   when: not linux_baseline_is_container
 
-- name: Disable and remove swap.img
-  ansible.builtin.command: swapoff /swap.img
-  failed_when: false
-  changed_when: false
-  when: ansible_facts['os_family'] == "Debian"
+- name: Remove the legacy swap file (Debian)
+  when:
+    - ansible_facts['os_family'] == "Debian"
+    - not linux_baseline_is_container
+  block:
+    - name: List active swap devices
+      ansible.builtin.command: swapon --show=NAME --noheadings
+      register: linux_baseline_active_swap
+      changed_when: false
 
-- name: Remove swap.img from fstab
-  ansible.builtin.lineinfile:
-    path: /etc/fstab
-    regexp: '^\s*/swap\.img\b'
-    state: absent
-  when: ansible_facts['os_family'] == "Debian"
+    - name: Disable swap.img
+      ansible.builtin.command: swapoff /swap.img
+      when: "'/swap.img' in linux_baseline_active_swap.stdout"
+      changed_when: true
 
-- name: Delete swapfile
+    - name: Remove swap.img from fstab
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        regexp: '^\s*/swap\.img\b'
+        state: absent
+
+    - name: Delete swapfile
+      ansible.builtin.file:
+        path: /swap.img
+        state: absent
+
+- name: Check that the system crontab exists
+  ansible.builtin.stat:
+    path: /etc/crontab
+  register: linux_baseline_crontab
+
+- name: Restrict system crontab permission [FILE-7524]
   ansible.builtin.file:
-    path: /swap.img
-    state: absent
-  when: ansible_facts['os_family'] == "Debian"
+    path: /etc/crontab
+    mode: "0600"
+    owner: root
+    group: root
+  when: linux_baseline_crontab.stat.exists

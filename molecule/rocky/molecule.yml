@@ -21,7 +21,7 @@ platforms:
 provisioner:
   name: ansible
   options:
-    skip-tags: tailscale,lynis
+    skip-tags: tailscale
   env:
     ANSIBLE_ROLES_PATH: "../../roles"
   inventory:

@@ -1,4 +1,12 @@
 ---
+- name: Configure apt-listchanges for non-interactive automation
+  ansible.builtin.debconf:
+    name: apt-listchanges
+    question: apt-listchanges/confirm
+    value: "false"
+    vtype: select
+  when: ansible_facts['os_family'] == "Debian"
+
 - name: Enable automatic security updates
   ansible.builtin.debconf:
     name: unattended-upgrades

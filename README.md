@@ -77,7 +77,7 @@ After a successful run the server will have:
         │   ├── fail2ban.yml
         │   ├── firewall_debian.yml
         │   ├── firewall_redhat.yml
-        │   ├── lynis.yml
+        │   ├── kernel.yml
         │   ├── main.yml
         │   ├── selinux.yml
         │   ├── ssh.yml
@@ -247,8 +247,8 @@ ansible-playbook -i hosts.ini playbook.yml
 | ssh       | SSH hardening + key deployment |
 | security  | ufw/firewalld, fail2ban, automatic updates, SELinux |
 | tailscale | Mesh VPN service               |
-| lynis     | Lynis audit suggestions        |
-| system    | zram + swapfile removal        |
+| kernel    | kernel hardening parameters (sysctl) |
+| system    | zram, swap file removal, crontab permissions |
 
 > Base packages install on every run, whatever tag you choose. A tag-limited run on a new host then has all the packages it needs. The system upgrade and the reboot check run only on a full run and with `--tags packages`.
 

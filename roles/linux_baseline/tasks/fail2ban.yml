@@ -1,7 +1,7 @@
 ---
 - name: Configure fail2ban
   ansible.builtin.copy:
-    dest: /etc/fail2ban/jail.d/sshd.conf
+    dest: /etc/fail2ban/jail.local
     mode: "0644"
     content: |
       [sshd]
@@ -12,6 +12,12 @@
       bantime  = 24h
       findtime = 10m
       ignoreip = 127.0.0.1/8 ::1 100.64.0.0/10
+  notify: Restart fail2ban service
+
+- name: Remove the old fail2ban jail file
+  ansible.builtin.file:
+    path: /etc/fail2ban/jail.d/sshd.conf
+    state: absent
   notify: Restart fail2ban service
 
 - name: Start fail2ban

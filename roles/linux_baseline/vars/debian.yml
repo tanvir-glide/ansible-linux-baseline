@@ -10,10 +10,11 @@ linux_baseline_packages:
   - unattended-upgrades
   - apt-listchanges
   - ufw
+  - auditd
+  - libpam-tmpdir
 
 linux_baseline_zram_package: zram-tools
 linux_baseline_zram_service: zramswap
 linux_baseline_firewall_package: ufw
 linux_baseline_admin_group: sudo
-linux_baseline_audit_package: auditd
 linux_baseline_ssh_service: ssh

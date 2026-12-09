@@ -54,3 +54,33 @@
         name: ssh
       register: ssh_service
       failed_when: not (ssh_service.status.ActiveState == "active" and ssh_service.status.UnitFileState == "enabled")
+
+    - name: Assert audit and PAM packages are installed
+      ansible.builtin.assert:
+        that:
+          - "'auditd' in ansible_facts.packages"
+          - "'libpam-tmpdir' in ansible_facts.packages"
+        fail_msg: "auditd or libpam-tmpdir is not installed"
+
+    - name: Read one kernel hardening value from the config file
+      ansible.builtin.command: grep -E '^kernel.sysrq = 0$' /etc/sysctl.d/99-custom.conf
+      changed_when: false
+
+    - name: Dump the loaded fail2ban configuration
+      ansible.builtin.command: fail2ban-client -d
+      register: f2b_dump
+      changed_when: false
+
+    - name: Assert that the sshd jail uses the configured SSH port
+      ansible.builtin.assert:
+        that: (f2b_dump.stdout + f2b_dump.stderr) is search('2222')
+        fail_msg: "The fail2ban configuration does not use SSH port 2222"
+
+    - name: Check the system crontab
+      ansible.builtin.stat:
+        path: /etc/crontab
+      register: crontab_stat
+
+    - name: Assert that the system crontab is root-only
+      ansible.builtin.assert:
+        that: not crontab_stat.stat.exists or crontab_stat.stat.mode == "0600"

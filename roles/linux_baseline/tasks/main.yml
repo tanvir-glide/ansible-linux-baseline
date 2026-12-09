@@ -30,9 +30,9 @@
   ansible.builtin.import_tasks: system.yml
   tags: system
 
-- name: Apply Lynis patches
-  ansible.builtin.import_tasks: lynis.yml
-  tags: lynis
+- name: Apply kernel hardening parameters
+  ansible.builtin.import_tasks: kernel.yml
+  tags: kernel
 
 - name: Configure automatic updates
   ansible.builtin.include_tasks:
