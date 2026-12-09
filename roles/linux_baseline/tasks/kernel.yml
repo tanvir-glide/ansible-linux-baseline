@@ -1,59 +1,16 @@
-# =======================
-# DEBIAN-SPECIFIC TASKS
-# =======================
-- name: Ensuring libpam-tmpdir is installed for PAM session isolation [AUTH-9262]
-  ansible.builtin.apt:
-    name: libpam-tmpdir
-    state: present
-    update_cache: true
-  when: ansible_facts['os_family'] == "Debian"
-
-- name: Ensuring apt-listchanges is installed for change tracking [PKGS-7388]
-  ansible.builtin.apt:
-    name: apt-listchanges
-    state: present
-  when: ansible_facts['os_family'] == "Debian"
-
-- name: Ensuring auditd is installed
-  ansible.builtin.package:
-    name: "{{ linux_baseline_audit_package }}"
-    state: present
-
-- name: Configure apt-listchanges for non-interactive automation
-  ansible.builtin.debconf:
-    name: apt-listchanges
-    question: apt-listchanges/confirm
-    value: "false"
-    vtype: select
-  when: ansible_facts['os_family'] == "Debian"
-
-# ==================
-# UNIVERSAL TASKS
-# ==================
-
-- name: Copy Fail2ban jail.conf to jail.local to protect configuration override [TOOL-5102]
-  ansible.builtin.copy:
-    src: /etc/fail2ban/jail.conf
-    dest: /etc/fail2ban/jail.local
-    remote_src: true
-    force: false
-    mode: "0644"
-
-- name: Restrict system crontab permission [FILE-7524]
+---
+- name: Ensure the sysctl.d directory exists
   ansible.builtin.file:
-    path: /etc/crontab
-    state: touch
-    mode: "0600"
+    path: /etc/sysctl.d
+    state: directory
     owner: root
     group: root
-    modification_time: preserve
-    access_time: preserve
+    mode: "0755"
 
 # ==================
 # KERNEL PARAMETERS
 # ==================
-
-- name: Applying kernel parameters
+- name: Apply kernel hardening parameters
   ansible.builtin.copy:
     dest: /etc/sysctl.d/99-custom.conf
     mode: "0644"
