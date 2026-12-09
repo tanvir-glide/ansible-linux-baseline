@@ -1,4 +1,12 @@
 ---
+- name: Ensure the sysctl.d directory exists
+  ansible.builtin.file:
+    path: /etc/sysctl.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 # ==================
 # KERNEL PARAMETERS
 # ==================
