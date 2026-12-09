@@ -1,25 +1,9 @@
 ---
-- name: Install firewalld
-  ansible.builtin.package:
-    name: firewalld
-    state: present
-
 - name: Start and enable firewalld
   ansible.builtin.systemd:
     name: firewalld
     state: started
     enabled: true
-
-- name: Allow HTTP/HTTPS
-  ansible.posix.firewalld:
-    service: "{{ item }}"
-    permanent: true
-    immediate: true
-    state: enabled
-  loop:
-    - http
-    - https
-  when: linux_baseline_allow_web_ports | bool
 
 - name: Allow Tailscale
   ansible.posix.firewalld:
@@ -29,9 +13,19 @@
     immediate: true
     state: enabled
 
-- name: Rate limit SSH
+- name: Allow configured extra TCP ports
+  ansible.posix.firewalld:
+    port: "{{ item }}/tcp"
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ linux_baseline_extra_tcp_ports }}"
+  when: linux_baseline_extra_tcp_ports | length > 0
+
+- name: Rate limit SSH when publicly exposed
   ansible.posix.firewalld:
     rich_rule: 'rule family="ipv4" source address="0.0.0.0/0" port port="{{ linux_baseline_ssh_port }}" protocol="tcp" limit value="5/m" accept'
     permanent: true
     immediate: true
     state: enabled
+  when: linux_baseline_expose_ssh_public | bool

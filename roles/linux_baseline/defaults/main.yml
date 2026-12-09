@@ -1,4 +1,10 @@
 ---
+# Set to true only if this host is reachable directly over public/LAN SSH
+linux_baseline_expose_ssh_public: false
+
+# Extra TCP ports to allow (e.g. ["80", "443"] or ["4533"])
+linux_baseline_extra_tcp_ports: []
+
 # Set to true if this server will act as a public-facing web server
 linux_baseline_allow_web_ports: false
 
