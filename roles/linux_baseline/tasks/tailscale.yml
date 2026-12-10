@@ -27,7 +27,25 @@
     state: started
     enabled: true
 
-- name: Remind operator to authenticate Tailscale node
-  ansible.builtin.debug:
-    msg: "Run 'sudo tailscale up' on the host if this node has not joined your tailnet yet."
+- name: Join tailnet with auth key when provided
+  ansible.builtin.command:
+    cmd: "tailscale up --auth-key={{ linux_baseline_tailscale_auth_key }}"
+  register: linux_baseline_tailscale_up
+  changed_when: linux_baseline_tailscale_up.rc == 0
+  no_log: true
+  when: linux_baseline_tailscale_auth_key | length > 0
+
+- name: Check tailscale authentication state
+  ansible.builtin.command: tailscale status
+  register: linux_baseline_tailscale_status
   changed_when: false
+  failed_when: false
+
+- name: Assert node has joined a tailnet
+  ansible.builtin.assert:
+    that: linux_baseline_tailscale_status.rc == 0
+    fail_msg: >-
+      This node is not authenticated to a tailnet. Since SSH is only reachable
+      over the tailnet, the host would be unreachable after this play. Set
+      linux_baseline_tailscale_auth_key to join automatically, or run
+      'sudo tailscale up' on the host and re-run the playbook.

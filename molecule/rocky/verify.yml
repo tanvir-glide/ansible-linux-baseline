@@ -65,13 +65,17 @@
       register: trusted_interfaces
       changed_when: false
 
-    - name: Assert SSH rule is both saved and enforced
+    - name: Assert SSH rich rule posture matches exposure setting
       ansible.builtin.assert:
         that:
-          - permanent_rules.stdout is search('port="2222"')
-          - runtime_rules.stdout is search('port="2222"')
-          - "'tailscale0' in trusted_interfaces.stdout"
-        fail_msg: "A firewalld rule is missing from the runtime rules or the permanent rules"
+          - (permanent_rules.stdout is search('port="2222"')) == (linux_baseline_expose_ssh_public | bool)
+          - (runtime_rules.stdout is search('port="2222"')) == (linux_baseline_expose_ssh_public | bool)
+        fail_msg: "firewalld SSH rule posture does not match linux_baseline_expose_ssh_public"
+
+    - name: Assert tailscale interface is in the trusted zone
+      ansible.builtin.assert:
+        that: "'tailscale0' in trusted_interfaces.stdout"
+        fail_msg: "tailscale0 is not in the trusted zone"
 
     - name: Read dnf-automatic upgrade type
       ansible.builtin.command: grep -E '^\s*upgrade_type' /etc/dnf/automatic.conf

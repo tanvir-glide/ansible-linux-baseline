@@ -19,3 +19,7 @@ linux_baseline_ssh_port: "2222"
 
 # Keep the system from rebooting by default
 linux_baseline_reboot_on_kernel_update: false
+
+# Tailscale auth key used to join the tailnet automatically. Leave empty to
+# authenticate manually with 'tailscale up' before running this playbook.
+linux_baseline_tailscale_auth_key: ""

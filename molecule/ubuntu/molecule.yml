@@ -28,6 +28,7 @@ provisioner:
     group_vars:
       all:
         linux_baseline_pub_key: ""
+        linux_baseline_expose_ssh_public: false
 
 verifier:
   name: ansible

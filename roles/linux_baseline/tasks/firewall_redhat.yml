@@ -20,11 +20,18 @@
     immediate: true
     state: enabled
   loop: "{{ linux_baseline_extra_tcp_ports }}"
-  when: linux_baseline_extra_tcp_ports | length > 0
 
-- name: Rate limit SSH when publicly exposed
+- name: Rate limit SSH over IPv4 when publicly exposed
   ansible.posix.firewalld:
     rich_rule: 'rule family="ipv4" source address="0.0.0.0/0" port port="{{ linux_baseline_ssh_port }}" protocol="tcp" limit value="5/m" accept'
+    permanent: true
+    immediate: true
+    state: enabled
+  when: linux_baseline_expose_ssh_public | bool
+
+- name: Rate limit SSH over IPv6 when publicly exposed
+  ansible.posix.firewalld:
+    rich_rule: 'rule family="ipv6" source address="::/0" port port="{{ linux_baseline_ssh_port }}" protocol="tcp" limit value="5/m" accept'
     permanent: true
     immediate: true
     state: enabled

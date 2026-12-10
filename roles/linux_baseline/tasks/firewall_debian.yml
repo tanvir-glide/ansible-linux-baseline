@@ -21,7 +21,6 @@
     port: "{{ item }}"
     proto: tcp
   loop: "{{ linux_baseline_extra_tcp_ports }}"
-  when: linux_baseline_extra_tcp_ports | length > 0
 
 - name: Rate-limit SSH on public interface when exposed
   community.general.ufw:
