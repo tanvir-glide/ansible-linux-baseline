@@ -1,0 +1,82 @@
+---
+- name: Gather package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Assert UFW is installed
+  ansible.builtin.assert:
+    that: "'ufw' in ansible_facts.packages"
+    fail_msg: "UFW is not installed"
+
+- name: Assert fail2ban is installed
+  ansible.builtin.assert:
+    that: "'fail2ban' in ansible_facts.packages"
+    fail_msg: "fail2ban is not installed"
+
+- name: Assert unattended-upgrades is installed
+  ansible.builtin.assert:
+    that: "'unattended-upgrades' in ansible_facts.packages"
+    fail_msg: "unattended-upgrades is not installed"
+
+- name: Assert SSH config disables root login
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config.d/00-baseline.conf
+    line: "PermitRootLogin no"
+    state: present
+  check_mode: true
+  register: result
+  failed_when: result.changed
+
+- name: Assert SSH uses custom port
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config.d/00-baseline.conf
+    line: "Port 2222"
+    state: present
+  check_mode: true
+  register: result
+  failed_when: result.changed
+
+- name: Assert password auth is disabled
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config.d/00-baseline.conf
+    line: "PasswordAuthentication no"
+    state: present
+  check_mode: true
+  register: result
+  failed_when: result.changed
+
+- name: Assert SSH service is running and enabled
+  ansible.builtin.systemd:
+    name: ssh
+  register: ssh_service
+  failed_when: not (ssh_service.status.ActiveState == "active" and ssh_service.status.UnitFileState == "enabled")
+
+- name: Assert audit and PAM packages are installed
+  ansible.builtin.assert:
+    that:
+      - "'auditd' in ansible_facts.packages"
+      - "'libpam-tmpdir' in ansible_facts.packages"
+    fail_msg: "auditd or libpam-tmpdir is not installed"
+
+- name: Read one kernel hardening value from the config file
+  ansible.builtin.command: grep -E '^kernel.sysrq = 0$' /etc/sysctl.d/99-custom.conf
+  changed_when: false
+
+- name: Dump the loaded fail2ban configuration
+  ansible.builtin.command: fail2ban-client -d
+  register: f2b_dump
+  changed_when: false
+
+- name: Assert that the sshd jail uses the configured SSH port
+  ansible.builtin.assert:
+    that: (f2b_dump.stdout + f2b_dump.stderr) is search('2222')
+    fail_msg: "The fail2ban configuration does not use SSH port 2222"
+
+- name: Check the system crontab
+  ansible.builtin.stat:
+    path: /etc/crontab
+  register: crontab_stat
+
+- name: Assert that the system crontab is root-only
+  ansible.builtin.assert:
+    that: not crontab_stat.stat.exists or crontab_stat.stat.mode == "0600"
