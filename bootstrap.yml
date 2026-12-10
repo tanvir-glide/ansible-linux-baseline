@@ -1,0 +1,81 @@
+---
+# One-time bootstrap for a fresh server. Run it once over the server's
+# initial password login, and it hands you a host that the main playbook
+# can drive unattended:
+#
+#   ansible-playbook -i hosts.ini bootstrap.yml   (prompts for passwords)
+#   ansible-playbook -i hosts.ini playbook.yml    (from now on, no passwords)
+#
+# It replaces the old manual sequence: create the admin user, deploy your
+# SSH public key, disable SSH password authentication, then grant
+# passwordless sudo — in that order, so password access is closed before
+# elevated access is granted.
+- name: Bootstrap a fresh server for key-based automation
+  hosts: all
+  become: true
+
+  vars_prompt:
+    - name: ansible_password
+      prompt: Initial SSH password for the target server
+      private: true
+    - name: ansible_become_password
+      prompt: Initial sudo password for the target user
+      private: true
+
+  vars:
+    # The inventory user is the user this playbook keeps and hardens.
+    bootstrap_username: "{{ ansible_user }}"
+    bootstrap_pub_key_path: "{{ linux_baseline_pub_key }}"
+    bootstrap_admin_group: "{{ 'sudo' if ansible_facts['os_family'] == 'Debian' else 'wheel' }}"
+    bootstrap_ssh_service: "{{ 'ssh' if ansible_facts['os_family'] == 'Debian' else 'sshd' }}"
+
+  pre_tasks:
+    - name: Validate bootstrap inputs
+      ansible.builtin.assert:
+        that:
+          - bootstrap_username | length > 0
+          - bootstrap_pub_key_path | length > 0
+        fail_msg: >-
+          Set ansible_user for the host in your inventory and
+          linux_baseline_pub_key to the path of your SSH public key.
+
+  tasks:
+    - name: Ensure admin user exists with a shell
+      ansible.builtin.user:
+        name: "{{ bootstrap_username }}"
+        shell: /bin/bash
+        groups: "{{ bootstrap_admin_group }}"
+        append: true
+
+    - name: Deploy SSH public key
+      ansible.posix.authorized_key:
+        user: "{{ bootstrap_username }}"
+        key: "{{ lookup('ansible.builtin.file', bootstrap_pub_key_path) }}"
+
+    - name: Disable SSH password authentication
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/00-bootstrap.conf
+        mode: "0644"
+        content: |
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+      notify: Restart SSH service
+
+    - name: Remove cloud-init sshd override
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/50-cloud-init.conf
+        state: absent
+      notify: Restart SSH service
+
+    - name: Grant passwordless sudo
+      ansible.builtin.copy:
+        dest: "/etc/sudoers.d/{{ bootstrap_username }}"
+        mode: "0440"
+        content: "{{ bootstrap_username }} ALL=(ALL) NOPASSWD: ALL\n"
+        validate: "visudo -cf %s"
+
+  handlers:
+    - name: Restart SSH service
+      ansible.builtin.systemd:
+        name: "{{ bootstrap_ssh_service }}"
+        state: restarted

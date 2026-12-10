@@ -46,6 +46,7 @@ After a successful run the server will have:
 ```bash
 .
 ├── ansible.cfg
+├── bootstrap.yml
 ├── CHANGELOG.md
 ├── docs
 │   └── MANUAL_SETUP.md
@@ -95,17 +96,14 @@ After a successful run the server will have:
 
 ### Prerequisites
 
-- Server running **Ubuntu 22.04+ or Rocky Linux 10+**
-- A user with `sudo` access on the target server
-- SSH access to the target server from the host machine
+- Server running **Ubuntu 22.04+ or Rocky Linux 10+**, reachable over SSH with its initial password login
 - Ansible installed on **host machine** (the machine you run the playbook from)
+- `sshpass` on the host machine (needed once by the bootstrap playbook's password login)
 - `ansible.posix` and `community.general` collections
 
 ### 1. Server Pre-configuration
 
-To ensure maximum security, we will manually harden ssh to disable password authentication *before* granting Ansible its required deployment privileges.
-
-Follow this exact sequence:
+The only manual step left is making sure you have an SSH key pair. Everything else - admin user, key deployment, disabling password logins, passwordless sudo - is automated by a one-time bootstrap playbook (run in [step 5](#5-run-the-ansible-playbook)).
 
 #### Step 0: Make a ssh key (if needed)
 
@@ -115,64 +113,8 @@ If you do not already have an SSH key pair on your **local machine**, generate a
 ssh-keygen -t ed25519
 ```
 
-#### Step 1: Push your SSH Public Key to the Server
+That's it. The old manual sequence (ssh-copy-id, hand-editing `sshd_config`, `visudo`, testing logins) is replaced by `bootstrap.yml`, which does all of it in one idempotent run, in the same safe order: deploy your public key -> disable SSH password authentication -> grant passwordless sudo. You never log into the server by hand.
 
-From your **local machine**, push your public key file to the remote server. Replace `your_username` and `192.168.0.150` with your actual setup:
-
-```bash
-ssh-copy-id -i ~/.ssh/id_ed25519.pub your_username@192.168.0.150
-```
-
-#### Step 2: SSH into the Server to Verify
-
-Verify that your local machine can use the key to establish an encrypted session:
-
-```bash
-ssh -i ~/.ssh/id_ed25519 your_username@192.168.0.150
-```
-
-#### Step 3: Disable Password Logins
-
-Once inside the remote server terminal, turn off password-based authentication permanently and restart the SSH daemon:
-
-```bash
-sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
-
-# If you are on ubuntu, please also delete the 50-cloud-init.conf as well to let it not override the sshd_config
-sudo rm /etc/ssh/sshd_config.d/50-cloud-init.conf
-
-# Finally restart the ssh or sshd for rhel
-sudo systemctl restart ssh ; sudo systemctl restart sshd
-```
-
-#### Step 4: Test login via ssh key
-
-**DO NOT close your current terminal window yet!** If you made a typo, you will be locked out of the server.
-
-Open a brand new, separate terminal window on your local machine and attempt to log in:
-
-```bash
-ssh -i ~/.ssh/id_ed25519 your_username@192.168.0.150
-```
-
-- **If it works without asking for password:** Your ssh lockdown is working perfectly. Now the only way to get into that server is that ssh-key
-- **If it fails:** Use your first, still-open terminal window to debug your `/etc/ssh/sshd_config` file
-
-#### Step 5: Configure Passwordless Sudo
-
-Now that the server is completely locked down to physical SSH keys only, it is entirely safe to grant passwordless sudo privileges so Ansible can run its automation without hitting interactive TTY prompt blocks. Be sure to use **`sudo visudo`** instead of **`sudo nano`**
-
-Type:
-
-```bash
-sudo visudo -f /etc/sudoers.d/your_username-ansible
-```
-
-and paste the following rule:
-
-```ini
-your_username ALL=(ALL) NOPASSWD: ALL
-```
 
 ---
 
@@ -242,7 +184,15 @@ linux_baseline_tailscale_auth_key: ""        # Tailscale auth key for unattended
 
 ### 5. Run the Ansible playbook
 
-Execute the playbook with the following command:
+Run the bootstrap playbook **once** against the fresh server. It prompts for the server's initial SSH and sudo passwords, then sets up the admin user, your public key, passwordless sudo, and SSH key-only login:
+
+```bash
+ansible-playbook -i hosts.ini bootstrap.yml
+```
+
+> Connect as the user you intend to keep on the server (`ansible_user` in your `hosts.ini`). The bootstrap run needs `sshpass` on your host machine; after it, the main playbook runs unattended.
+
+Then run the baseline playbook:
 
 ```bash
 ansible-playbook -i hosts.ini playbook.yml
@@ -278,7 +228,7 @@ ansible-playbook -i hosts.ini playbook.yml --skip-tags system
 
 - ### **Playbook hangs at the start**
 
-  This is a TTY timeout issue. Make sure to ran the sudoers pre-configuration step on the target server before running the playbook.
+  This is a TTY timeout issue: the target user lacks passwordless sudo. Run `bootstrap.yml` against the server, or add a NOPASSWD rule with `sudo visudo`, before running the playbook.
 
 
 - ### **UFW locked me out of SSH**
