@@ -80,3 +80,13 @@
 - name: Assert that the system crontab is root-only
   ansible.builtin.assert:
     that: not crontab_stat.stat.exists or crontab_stat.stat.mode == "0600"
+
+- name: Check UFW status
+  ansible.builtin.command: ufw status
+  register: ufw_status
+  changed_when: false
+
+- name: Assert UFW is active
+  ansible.builtin.assert:
+    that: "'Status: active' in ufw_status.stdout"
+    fail_msg: "UFW is not active"
