@@ -33,9 +33,9 @@ A minimal, opinionated Ansible playbook for hardening a fresh ubuntu/rocky serve
 After a successful run the server will have:
 
 - SSH restricted to key-based authentication only on port `2222`, root login disabled
-- UFW enabled with default-deny incoming, and rate limited SSH port
+- UFW enabled with default-deny incoming traffic, open `tailscale0` access, and optional SSH rate limiting when `linux_baseline_expose_ssh_public` is `true`
 - Fail2ban automatically banning after 5 failed attempts for 24 hour
-- Tailscale installed and running for remote access
+- Tailscale installed and running for remote access; the playbook fails fast if the node has not joined your tailnet (unless `linux_baseline_tailscale_auth_key` is set, in which case it joins automatically)
 - Automatic security updates applied via unattended-upgrades
 - Zram swap active, default `swap.img` removed
 
@@ -220,14 +220,23 @@ Create a hosts.ini file in the project root:
 Open `roles/linux_baseline/defaults/main.yml` and set your values:
 
 ```yaml
-linux_baseline_username: "your_username"             # Primary user on the server
-linux_baseline_pub_key: "~/.ssh/id_ed25519.pub"      # Path to ssh public key
-linux_baseline_ssh_port: "2222"                      # Set your custom ssh port
+linux_baseline_manage_user_ssh_key: true         # Create the user and deploy the SSH key
+linux_baseline_username: "your_username"         # Primary user on the server
+linux_baseline_pub_key: "~/.ssh/id_ed25519.pub"  # Path to ssh public key
+linux_baseline_ssh_port: "2222"                  # Set your custom ssh port
+```
+
+Other defaults you may want to override:
+
+```yaml
+linux_baseline_expose_ssh_public: false      # true only if the host must be reachable over public/LAN SSH (enables rate limiting on the SSH port)
+linux_baseline_extra_tcp_ports: []           # Extra TCP ports to allow, e.g. ["80", "443"]
+linux_baseline_tailscale_auth_key: ""        # Tailscale auth key for unattended tailnet join; empty = manual 'tailscale up'
 ```
 
 > You can also set these variables in your inventory. Inventory values override the defaults. You then do not need to edit the role.
 
-> Note: If linux_baseline_username is left as your_username, the user-creation and key-deploy steps are skipped
+> Note: with `linux_baseline_manage_user_ssh_key` left as `false` (the default), the user-creation and key-deploy steps are skipped. When set to `true`, both `linux_baseline_username` and `linux_baseline_pub_key` must be set.
 
 ---
 
@@ -280,6 +289,10 @@ ansible-playbook -i hosts.ini playbook.yml --skip-tags system
 - ### **Tailscale task fails**
 
   The Tailscale installer requires internet access from the target server. If your server is behind a restrictive firewall, allow outbound traffic on port `443` before running.
+
+- ### **Playbook fails with "node is not authenticated to a tailnet"**
+
+  By default SSH is only reachable over the tailnet, so the playbook refuses to finish on a node that has not joined one. Either run `sudo tailscale up` on the host and re-run the playbook, or set `linux_baseline_tailscale_auth_key` in your inventory so the playbook joins the tailnet itself.
 
 ### For manual step-by-step setup without Ansible, see [Manual Setup](./docs/MANUAL_SETUP.md).
 

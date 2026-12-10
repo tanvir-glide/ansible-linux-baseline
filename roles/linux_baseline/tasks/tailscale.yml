@@ -1,12 +1,10 @@
 ---
-# 1. Check if Tailscale is already installed (universal)
 - name: Check if tailscale is installed
   ansible.builtin.command: which tailscale
   register: linux_baseline_tailscale_check
   failed_when: false
   changed_when: false
 
-# 2. Download Tailscale installer script (universal)
 - name: Download Tailscale installer script
   ansible.builtin.get_url:
     url: https://tailscale.com/install.sh
@@ -14,7 +12,6 @@
     mode: "0755"
   when: linux_baseline_tailscale_check.rc != 0
 
-# 3. Execute Tailscale installer script (universal)
 - name: Execute Tailscale installer script
   ansible.builtin.command: /tmp/install.sh
   when: linux_baseline_tailscale_check.rc != 0
@@ -24,9 +21,31 @@
     - linux_baseline_tailscale_install.rc != 0
     - "'already installed' not in linux_baseline_tailscale_install.stdout"
 
-# 4. Universal: Start and enable the service on both distros
-- name: Ensuring tailscaled is up and running
+- name: Ensuring tailscaled is running and enabled
   ansible.builtin.systemd:
     name: tailscaled
     state: started
     enabled: true
+
+- name: Join tailnet with auth key when provided
+  ansible.builtin.command:
+    cmd: "tailscale up --auth-key={{ linux_baseline_tailscale_auth_key }}"
+  register: linux_baseline_tailscale_up
+  changed_when: linux_baseline_tailscale_up.rc == 0
+  no_log: true
+  when: linux_baseline_tailscale_auth_key | length > 0
+
+- name: Check tailscale authentication state
+  ansible.builtin.command: tailscale status
+  register: linux_baseline_tailscale_status
+  changed_when: false
+  failed_when: false
+
+- name: Assert node has joined a tailnet
+  ansible.builtin.assert:
+    that: linux_baseline_tailscale_status.rc == 0
+    fail_msg: >-
+      This node is not authenticated to a tailnet. Since SSH is only reachable
+      over the tailnet, the host would be unreachable after this play. Set
+      linux_baseline_tailscale_auth_key to join automatically, or run
+      'sudo tailscale up' on the host and re-run the playbook.

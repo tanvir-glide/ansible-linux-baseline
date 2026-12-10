@@ -9,27 +9,25 @@
     default: allow
     direction: outgoing
 
-- name: Allow OpenWeb Traffic Ports
-  community.general.ufw:
-    rule: allow
-    port: "{{ item }}"
-    proto: tcp
-  loop:
-    - "80"
-    - "443"
-  when: linux_baseline_allow_web_ports | bool
-
 - name: Allow tailscale interface
   community.general.ufw:
     rule: allow
     interface: tailscale0
     direction: in
 
-- name: Rate-limit SSH custom port
+- name: Allow configured extra TCP ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: "{{ linux_baseline_extra_tcp_ports }}"
+
+- name: Rate-limit SSH on public interface when exposed
   community.general.ufw:
     rule: limit
     port: "{{ linux_baseline_ssh_port }}"
     proto: tcp
+  when: linux_baseline_expose_ssh_public | bool
 
 - name: Enable UFW
   community.general.ufw:
