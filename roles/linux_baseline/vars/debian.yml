@@ -10,6 +10,7 @@ linux_baseline_packages:
   - unattended-upgrades
   - apt-listchanges
   - ufw
+  - systemd-timesyncd
   - auditd
   - libpam-tmpdir
 
@@ -18,3 +19,6 @@ linux_baseline_zram_service: zramswap
 linux_baseline_firewall_package: ufw
 linux_baseline_admin_group: sudo
 linux_baseline_ssh_service: ssh
+linux_baseline_timesync_service: systemd-timesyncd
+linux_baseline_timesync_config_src: timesyncd.conf.j2
+linux_baseline_timesync_config_path: /etc/systemd/timesyncd.conf

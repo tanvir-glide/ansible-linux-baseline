@@ -36,6 +36,7 @@ After a successful run the server will have:
 - UFW enabled with default-deny incoming traffic, open `tailscale0` access, and optional SSH rate limiting when `linux_baseline_expose_ssh_public` is `true`
 - Fail2ban automatically banning after 5 failed attempts for 24 hour
 - Tailscale installed and running for remote access; the playbook fails fast if the node has not joined your tailnet (unless `linux_baseline_tailscale_auth_key` is set, in which case it joins automatically)
+- System clock synchronized with NTP via the distribution's native service (systemd-timesyncd on Debian/Ubuntu, chronyd on Rocky), pool servers configurable via `linux_baseline_ntp_servers`
 - Automatic security updates applied via unattended-upgrades
 - Zram swap active, default `swap.img` removed
 
@@ -73,6 +74,9 @@ After a successful run the server will have:
         │   └── main.yml
         ├── handlers
         │   └── main.yml
+        ├── templates
+        │   ├── chrony.conf.j2
+        │   └── timesyncd.conf.j2
         ├── tasks
         │   ├── base.yml
         │   ├── fail2ban.yml
@@ -80,6 +84,7 @@ After a successful run the server will have:
         │   ├── firewall_redhat.yml
         │   ├── kernel.yml
         │   ├── main.yml
+        │   ├── ntp.yml
         │   ├── selinux.yml
         │   ├── ssh.yml
         │   ├── system.yml
@@ -207,7 +212,7 @@ ansible-playbook -i hosts.ini playbook.yml
 | security  | ufw/firewalld, fail2ban, automatic updates, SELinux |
 | tailscale | Mesh VPN service               |
 | kernel    | kernel hardening parameters (sysctl) |
-| system    | zram, swap file removal, crontab permissions |
+| system    | zram, swap file removal, crontab permissions, NTP time sync |
 
 > Base packages install on every run, whatever tag you choose. A tag-limited run on a new host then has all the packages it needs. The system upgrade and the reboot check run only on a full run and with `--tags packages`.
 
@@ -267,7 +272,7 @@ This playbook is tested using [Molecule](https://ansible.readthedocs.io/projects
 
 ## Roadmap
 
-- [ ] NTP hardening
+- [x] NTP hardening
 - [ ] SSH banner / MOTD
 - [x] Molecule tests for playbook validation
 - [x] Distro-agnostic support (Debian, Rocky Linux)

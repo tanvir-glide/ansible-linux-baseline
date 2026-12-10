@@ -7,6 +7,10 @@
   ansible.builtin.import_tasks: base.yml
   tags: packages
 
+- name: Synchronize system clock
+  ansible.builtin.import_tasks: ntp.yml
+  tags: system
+
 - name: Configure firewall
   ansible.builtin.include_tasks:
     file: "firewall_{{ ansible_facts['os_family'] | lower }}.yml"

@@ -1,0 +1,14 @@
+---
+- name: Configure time synchronization
+  ansible.builtin.template:
+    src: "{{ linux_baseline_timesync_config_src }}"
+    dest: "{{ linux_baseline_timesync_config_path }}"
+    mode: "0644"
+  notify: Restart time sync service
+
+- name: Enable and start time synchronization
+  ansible.builtin.systemd:
+    name: "{{ linux_baseline_timesync_service }}"
+    state: started
+    enabled: true
+  when: not linux_baseline_is_container
