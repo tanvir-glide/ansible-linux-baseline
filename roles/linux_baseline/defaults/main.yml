@@ -23,3 +23,11 @@ linux_baseline_reboot_on_kernel_update: false
 # Tailscale auth key used to join the tailnet automatically. Leave empty to
 # authenticate manually with 'tailscale up' before running this playbook.
 linux_baseline_tailscale_auth_key: ""
+
+# NTP pool servers for the distribution, e.g. 0.ubuntu.pool.ntp.org on Ubuntu
+# and 0.rocky.pool.ntp.org on Rocky. Override to point at your own NTP source.
+linux_baseline_ntp_servers:
+  - "0.{{ ansible_facts['distribution'] | lower }}.pool.ntp.org"
+  - "1.{{ ansible_facts['distribution'] | lower }}.pool.ntp.org"
+  - "2.{{ ansible_facts['distribution'] | lower }}.pool.ntp.org"
+  - "3.{{ ansible_facts['distribution'] | lower }}.pool.ntp.org"

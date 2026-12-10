@@ -2,4 +2,3 @@ hosts.ini
 .DS_Store
 *.py
 .ansible
-.config
