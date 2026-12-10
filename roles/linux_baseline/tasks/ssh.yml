@@ -25,16 +25,24 @@
     state: absent
   notify: Restart ssh service
 
+- name: Validate user configuration when managing user SSH key
+  ansible.builtin.assert:
+    that:
+      - linux_baseline_username | length > 0
+      - linux_baseline_pub_key | length > 0
+    fail_msg: "Set linux_baseline_username and linux_baseline_pub_key when linux_baseline_manage_user_ssh_key is true."
+  when: linux_baseline_manage_user_ssh_key | bool
+
 - name: Ensure target user exists in admin group
   ansible.builtin.user:
     name: "{{ linux_baseline_username }}"
     groups: "{{ linux_baseline_admin_group }}"
     append: true
     shell: /bin/bash
-  when: linux_baseline_username != "your_username"
+  when: linux_baseline_manage_user_ssh_key | bool
 
 - name: Deploy public key for target user
   ansible.posix.authorized_key:
     user: "{{ linux_baseline_username }}"
     key: "{{ lookup('file', linux_baseline_pub_key) }}"
-  when: linux_baseline_username != "your_username"
+  when: linux_baseline_manage_user_ssh_key | bool
