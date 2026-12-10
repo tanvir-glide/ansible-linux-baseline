@@ -1,0 +1,6 @@
+---
+# Shared molecule verify files are task lists included by scenario verify
+# playbooks; ansible-lint parses them as standalone playbooks and rejects
+# play-level attributes, so keep them out of standalone linting.
+exclude_paths:
+  - molecule/shared

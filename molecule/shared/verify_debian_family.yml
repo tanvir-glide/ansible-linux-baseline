@@ -95,3 +95,13 @@
   ansible.builtin.assert:
     that: (ufw_status.stdout is search('2222/tcp')) == (linux_baseline_expose_ssh_public | bool)
     fail_msg: "UFW SSH rule posture does not match linux_baseline_expose_ssh_public"
+
+- name: Read the configured NTP servers
+  ansible.builtin.command: grep -E '^NTP=' /etc/systemd/timesyncd.conf
+  register: timesyncd_ntp
+  changed_when: false
+
+- name: Assert NTP pool servers are configured
+  ansible.builtin.assert:
+    that: timesyncd_ntp.stdout is search('pool\.ntp\.org')
+    fail_msg: "systemd-timesyncd does not use the configured NTP pool"

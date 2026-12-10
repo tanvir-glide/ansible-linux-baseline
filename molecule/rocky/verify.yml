@@ -103,6 +103,16 @@
       ansible.builtin.command: grep -E '^kernel.sysrq = 0$' /etc/sysctl.d/99-custom.conf
       changed_when: false
 
+    - name: Read chrony's configured sources
+      ansible.builtin.command: grep -E '^server .*\.pool\.ntp\.org iburst$' /etc/chrony.conf
+      register: chrony_sources
+      changed_when: false
+
+    - name: Assert NTP pool servers are configured
+      ansible.builtin.assert:
+        that: chrony_sources.stdout is search('rocky\.pool\.ntp\.org')
+        fail_msg: "chronyd does not use the configured NTP pool"
+
     - name: Dump the loaded fail2ban configuration
       ansible.builtin.command: fail2ban-client -d
       register: f2b_dump

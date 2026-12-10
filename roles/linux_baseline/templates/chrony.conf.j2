@@ -1,0 +1,8 @@
+# Managed by ansible-linux-baseline
+{% for server in linux_baseline_ntp_servers %}
+server {{ server }} iburst
+{% endfor %}
+
+driftfile /var/lib/chrony/drift
+makestep 1.0 3
+rtcsync
