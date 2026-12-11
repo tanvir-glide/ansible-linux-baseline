@@ -1,4 +1,53 @@
 ---
+- name: Wait for the target to come up
+  # Readiness lives here rather than in Terraform so the connection is
+  # specified once and the port is chosen after a host is actually up.
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Probe for SSH on 2222 or 22 until one answers
+      # The baseline moves SSH to 2222; a fresh VM still has it on 22. On a
+      # booting or rebooting host neither port answers right away, so the
+      # probe must wait for either port and then choose -- probing once
+      # before sshd is up would pin the run to the wrong port.
+      when: (ansible_connection | default('ssh')) == 'ssh'
+      delegate_to: localhost
+      ansible.builtin.shell: |
+        target="{{ ansible_host | default(inventory_hostname) }}"
+        for i in $(seq 1 90); do
+          for port in 2222 22; do
+            if timeout 1 bash -c "exec 3<>/dev/tcp/$target/$port" 2>/dev/null; then
+              echo "$port"
+              exit 0
+            fi
+          done
+          sleep 1
+        done
+        echo "no SSH port answered within ~3 minutes" >&2
+        exit 1
+      register: ssh_port
+      changed_when: false
+
+    - name: Run the rest of the playbook on the port that answered
+      when: (ansible_connection | default('ssh')) == 'ssh'
+      ansible.builtin.set_fact:
+        ansible_port: "{{ ssh_port.stdout }}"
+
+    - name: Wait for systemd to finish booting in the container
+      # is-system-running reports "degraded" in privileged containers when a
+      # unit fails at boot; that is normal here and must not fail the run.
+      when: ansible_connection == 'containers.podman.podman'
+      # no module exposes "is-system-running --wait", so shell it is
+      ansible.builtin.command: systemctl is-system-running --wait  # noqa: command-instead-of-module
+      register: systemd_state
+      changed_when: false
+      failed_when: systemd_state.stdout not in ['running', 'degraded']
+      timeout: 300
+
+    - name: Wait until the target accepts Ansible connections
+      ansible.builtin.wait_for_connection:
+        timeout: 180
+
 - name: Automate minimal + hardened ubuntu/rocky server
   hosts: all
   become: true
