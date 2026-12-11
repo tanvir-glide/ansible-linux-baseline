@@ -4,18 +4,22 @@
   # specified once and the port is chosen after a host is actually up.
   hosts: all
   gather_facts: false
+  # The role owns the SSH port; the probe must not hardcode its own copy.
+  vars_files:
+    - roles/linux_baseline/vars/main.yml
   tasks:
-    - name: Probe for SSH on 2222 or 22 until one answers
-      # The baseline moves SSH to 2222; a fresh VM still has it on 22. On a
-      # booting or rebooting host neither port answers right away, so the
-      # probe must wait for either port and then choose -- probing once
-      # before sshd is up would pin the run to the wrong port.
+    - name: Probe for SSH on the baseline port or 22 until one answers
+      # The baseline moves SSH to linux_baseline_ssh_port; a fresh VM still
+      # has it on 22. On a booting or rebooting host neither port answers
+      # right away, so the probe must wait for either port and then choose
+      # -- probing once before sshd is up would pin the run to the wrong
+      # port.
       when: (ansible_connection | default('ssh')) == 'ssh'
       delegate_to: localhost
       ansible.builtin.shell: |
         target="{{ ansible_host | default(inventory_hostname) }}"
         for i in $(seq 1 90); do
-          for port in 2222 22; do
+          for port in {{ linux_baseline_ssh_port }} 22; do
             if timeout 1 bash -c "exec 3<>/dev/tcp/$target/$port" 2>/dev/null; then
               echo "$port"
               exit 0
