@@ -140,7 +140,8 @@
         state: present
       check_mode: true
       register: banner_directive
-      failed_when: banner_directive.changed != (linux_baseline_ssh_banner | default('') | length > 0)
+      # changed=True means the directive is missing: right only when disabled.
+      failed_when: banner_directive.changed != (linux_baseline_ssh_banner | default('') | length == 0)
 
     - name: Dump the loaded fail2ban configuration
       ansible.builtin.command: fail2ban-client -d

@@ -133,7 +133,8 @@
     state: present
   check_mode: true
   register: banner_directive
-  failed_when: banner_directive.changed != (linux_baseline_ssh_banner | default('') | length > 0)
+  # changed=True means the directive is missing: right only when disabled.
+  failed_when: banner_directive.changed != (linux_baseline_ssh_banner | default('') | length == 0)
 
 - name: Assert the default banner text is deployed when selected
   ansible.builtin.command: grep -q 'AUTHORIZED ACCESS ONLY' /etc/ssh/sshd_banner
