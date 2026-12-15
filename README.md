@@ -173,6 +173,7 @@ linux_baseline_manage_user_ssh_key: true         # Create the user and deploy th
 linux_baseline_username: "your_username"         # Primary user on the server
 linux_baseline_pub_key: "~/.ssh/id_ed25519.pub"  # Path to ssh public key
 linux_baseline_ssh_port: "2222"                  # Set your custom ssh port
+linux_baseline_ssh_banner: "default"             # Pre-login banner; 'default' = stock warning, any other text = custom, empty = off
 ```
 
 Other defaults you may want to override:
@@ -182,6 +183,8 @@ linux_baseline_expose_ssh_public: false      # true only if the host must be rea
 linux_baseline_extra_tcp_ports: []           # Extra TCP ports to allow, e.g. ["80", "443"]
 linux_baseline_tailscale_auth_key: ""        # Tailscale auth key for unattended tailnet join; empty = manual 'tailscale up'
 ```
+
+> The pre-login banner is shown by sshd before authentication (via its `Banner` directive and `/etc/ssh/sshd_banner`), so it is visible to every connection attempt, including failed ones. It is off by default, setting `linux_baseline_ssh_banner` to `default` deploys the stock authorized-access warning, and any other non-empty value is used as the banner text verbatim.
 
 > You can also set these variables in your inventory. Inventory values override the defaults. You then do not need to edit the role.
 
