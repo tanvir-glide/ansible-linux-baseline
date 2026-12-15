@@ -74,9 +74,13 @@
   pre_tasks:
     # Tagged `always` so it runs under any --tags selection: the role's
     # become tasks need elevated access, and the run must be able to
-    # clean up after itself.
+    # clean up after itself. changed_when: false because the grant is
+    # run-scoped plumbing, recreated on every run after the always block
+    # deleted it at the end of the previous one; reporting it as changed
+    # would fail molecule's idempotence replay.
     - name: Grant ephemeral passwordless sudo for this run
       tags: always
+      changed_when: false
       ansible.builtin.copy:
         dest: /etc/sudoers.d/ansible-ephemeral
         mode: "0440"
@@ -91,15 +95,18 @@
             name: linux_baseline
       always:
         # Both tagged `always` so tag-limited runs still restore the
-        # pre-bootstrap sudo state.
+        # pre-bootstrap sudo state, and both changed_when: false for the
+        # same run-scoped reason as the grant task.
         - name: Remove bootstrap passwordless sudo grant
           tags: always
+          changed_when: false
           ansible.builtin.file:
             path: "/etc/sudoers.d/{{ sudo_grant_user }}"
             state: absent
 
         - name: Remove ephemeral passwordless sudo grant
           tags: always
+          changed_when: false
           ansible.builtin.file:
             path: /etc/sudoers.d/ansible-ephemeral
             state: absent
