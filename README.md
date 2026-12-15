@@ -120,6 +120,8 @@ ssh-keygen -t ed25519
 
 That's it. The old manual sequence (ssh-copy-id, hand-editing `sshd_config`, `visudo`, testing logins) is replaced by `bootstrap.yml`, which does all of it in one idempotent run, in the same safe order: deploy your public key -> disable SSH password authentication -> grant passwordless sudo. You never log into the server by hand.
 
+> The passwordless sudo from the bootstrap is temporary. The baseline playbook grants it to itself at the start of each run and removes it at the end (even on failure), so between runs `sudo` on the server asks for a password again, exactly as before the bootstrap.
+
 
 ---
 
@@ -195,12 +197,12 @@ Run the bootstrap playbook **once** against the fresh server. It prompts for the
 ansible-playbook -i hosts.ini bootstrap.yml
 ```
 
-> Connect as the user you intend to keep on the server (`ansible_user` in your `hosts.ini`). The bootstrap run needs `sshpass` on your host machine; after it, the main playbook runs unattended.
+> Connect as the user you intend to keep on the server (`ansible_user` in your `hosts.ini`). The bootstrap run needs `sshpass` on your host machine.
 
-Then run the baseline playbook:
+Then run the baseline playbook. Because sudo is back to its normal password behavior between runs, add `-K` so Ansible asks for your sudo password once per run; it grants itself passwordless sudo for the duration of the run and revokes it at the end:
 
 ```bash
-ansible-playbook -i hosts.ini playbook.yml
+ansible-playbook -i hosts.ini playbook.yml -K
 ```
 
  Or run specific sections:
@@ -218,22 +220,22 @@ ansible-playbook -i hosts.ini playbook.yml
 
 ``` bash
 # Security hardening only
-ansible-playbook -i hosts.ini playbook.yml --tags security
+ansible-playbook -i hosts.ini playbook.yml -K --tags security
 
 # SSH setup only
-ansible-playbook -i hosts.ini playbook.yml --tags ssh
+ansible-playbook -i hosts.ini playbook.yml -K --tags ssh
 
 # Everything except the system
-ansible-playbook -i hosts.ini playbook.yml --skip-tags system
+ansible-playbook -i hosts.ini playbook.yml -K --skip-tags system
 ```
 
 ---
 
 ## Troubleshooting
 
-- ### **Playbook hangs at the start**
+- ### **Playbook fails at the first task with "sudo: a password is required"**
 
-  This is a TTY timeout issue: the target user lacks passwordless sudo. Run `bootstrap.yml` against the server, or add a NOPASSWD rule with `sudo visudo`, before running the playbook.
+  Sudo on the server requires a password between runs (by design). Run the playbook with `-K` and enter your sudo password when prompted. If a run was killed before it could clean up (network loss, Ctrl-C at the wrong moment), a temporary NOPASSWD file may be left at `/etc/sudoers.d/ansible-ephemeral`; re-run the playbook with `-K` and it removes that file at the end, restoring password sudo.
 
 
 - ### **UFW locked me out of SSH**

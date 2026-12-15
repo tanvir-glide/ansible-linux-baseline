@@ -1,8 +1,47 @@
 ---
+# Runs the baseline with sudo behaving normally (password required):
+#
+#   ansible-playbook -i hosts.ini playbook.yml -K
+#
+# The -K asks once for your sudo password; the first task then installs a
+# temporary NOPASSWD drop-in so the rest of the run is unattended. An
+# `always` block removes that drop-in - and any passwordless grant left
+# behind by bootstrap.yml - even when the run fails, so after every run
+# sudo on the server works exactly as it did before the bootstrap.
 - name: Automate minimal + hardened ubuntu/rocky server
   hosts: all
   become: true
   become_method: ansible.builtin.sudo
 
-  roles:
-    - role: linux_baseline
+  pre_tasks:
+    # Tagged `always` so it runs under any --tags selection: the role's
+    # become tasks need elevated access, and the run must be able to
+    # clean up after itself.
+    - name: Grant ephemeral passwordless sudo for this run
+      tags: always
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/ansible-ephemeral
+        mode: "0440"
+        content: "{{ ansible_user }} ALL=(ALL) NOPASSWD: ALL\n"
+        validate: "visudo -cf %s"
+
+  tasks:
+    - name: Apply baseline and revoke ephemeral sudo afterwards
+      block:
+        - name: Apply linux_baseline role
+          ansible.builtin.import_role:
+            name: linux_baseline
+      always:
+        # Both tagged `always` so tag-limited runs still restore the
+        # pre-bootstrap sudo state.
+        - name: Remove bootstrap passwordless sudo grant
+          tags: always
+          ansible.builtin.file:
+            path: "/etc/sudoers.d/{{ ansible_user }}"
+            state: absent
+
+        - name: Remove ephemeral passwordless sudo grant
+          tags: always
+          ansible.builtin.file:
+            path: /etc/sudoers.d/ansible-ephemeral
+            state: absent
