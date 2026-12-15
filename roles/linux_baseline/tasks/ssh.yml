@@ -17,6 +17,25 @@
       TCPKeepAlive no
       X11Forwarding no
       AllowAgentForwarding no
+      {% if linux_baseline_ssh_banner | length > 0 %}Banner /etc/ssh/sshd_banner{% endif %}
+  notify: Restart ssh service
+
+- name: Deploy pre-login banner text
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_banner
+    # 'default' selects the stock warning; anything else is used verbatim.
+    content: "{{ (linux_baseline_ssh_banner_default_text
+        if linux_baseline_ssh_banner == 'default'
+        else linux_baseline_ssh_banner) | trim }}\n"
+    mode: "0644"
+  when: linux_baseline_ssh_banner | length > 0
+  notify: Restart ssh service
+
+- name: Remove pre-login banner when disabled
+  ansible.builtin.file:
+    dest: /etc/ssh/sshd_banner
+    state: absent
+  when: linux_baseline_ssh_banner | length == 0
   notify: Restart ssh service
 
 - name: Remove cloud-init sshd override

@@ -17,6 +17,23 @@ linux_baseline_pub_key: "~/.ssh/id_ed25519.pub"
 # Port for SSH
 linux_baseline_ssh_port: "2222"
 
+# Pre-login SSH banner, shown before authentication. Set to 'default' for the
+# stock authorized-access warning below, or to any custom text. Empty (the
+# default) disables the banner entirely.
+linux_baseline_ssh_banner: ""
+
+# Text used when linux_baseline_ssh_banner is set to 'default'
+linux_baseline_ssh_banner_default_text: |
+  ************************************************************
+  *                                                          *
+  *   AUTHORIZED ACCESS ONLY                                 *
+  *                                                          *
+  *   This system is for the use of authorized users only.   *
+  *   All activity is logged and monitored. Unauthorized     *
+  *   access attempts will be reported.                      *
+  *                                                          *
+  ************************************************************
+
 # Keep the system from rebooting by default
 linux_baseline_reboot_on_kernel_update: false
 
