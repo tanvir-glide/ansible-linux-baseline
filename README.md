@@ -278,7 +278,7 @@ This playbook is tested using [Molecule](https://ansible.readthedocs.io/projects
 ## Roadmap
 
 - [x] NTP hardening
-- [ ] SSH banner / MOTD
+- [x] SSH banner / MOTD
 - [x] Molecule tests for playbook validation
 - [x] Distro-agnostic support (Debian, Rocky Linux)
 
