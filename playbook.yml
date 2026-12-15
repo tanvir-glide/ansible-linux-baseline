@@ -66,6 +66,11 @@
   become: true
   become_method: ansible.builtin.sudo
 
+  vars:
+    # The user whose sudo is granted and revoked: the inventory's
+    # ansible_user, falling back to the connecting user, then root.
+    sudo_grant_user: "{{ ansible_user | default(ansible_env.USER, true) | default('root', true) }}"
+
   pre_tasks:
     # Tagged `always` so it runs under any --tags selection: the role's
     # become tasks need elevated access, and the run must be able to
@@ -75,7 +80,7 @@
       ansible.builtin.copy:
         dest: /etc/sudoers.d/ansible-ephemeral
         mode: "0440"
-        content: "{{ ansible_user }} ALL=(ALL) NOPASSWD: ALL\n"
+        content: "{{ sudo_grant_user }} ALL=(ALL) NOPASSWD: ALL\n"
         validate: "visudo -cf %s"
 
   tasks:
@@ -90,7 +95,7 @@
         - name: Remove bootstrap passwordless sudo grant
           tags: always
           ansible.builtin.file:
-            path: "/etc/sudoers.d/{{ ansible_user }}"
+            path: "/etc/sudoers.d/{{ sudo_grant_user }}"
             state: absent
 
         - name: Remove ephemeral passwordless sudo grant

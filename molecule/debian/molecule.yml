@@ -29,6 +29,9 @@ provisioner:
       all:
         linux_baseline_pub_key: ""
         linux_baseline_expose_ssh_public: false
+        # Exercise the banner's 'default' mode in this scenario; ubuntu and
+        # rocky keep it off and assert the disabled posture instead.
+        linux_baseline_ssh_banner: "default"
 
 verifier:
   name: ansible
