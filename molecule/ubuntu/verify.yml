@@ -3,5 +3,10 @@
   hosts: all
   become: true
   tasks:
+    - name: Run shared verification tasks
+      ansible.builtin.include_tasks: ../shared/verify_common.yml
+      vars:
+        verify_ssh_service: ssh
+
     - name: Run shared Debian-family verification tasks
       ansible.builtin.include_tasks: ../shared/verify_debian_family.yml

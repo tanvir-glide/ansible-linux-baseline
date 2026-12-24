@@ -17,7 +17,8 @@ jobs:
       - name: Install Ansible
         run: |
           pip install ansible ansible-lint
-          ansible-galaxy collection install --clear-response-cache ansible.posix community.general
+          ansible-galaxy collection install --clear-response-cache -r requirements.yml
 
-      - name: Lint playbook
-        run: ansible-lint playbook.yml
+      - name: Lint playbooks and roles
+        run: |
+          ansible-lint playbook.yml bootstrap.yml roles/ molecule/*/converge.yml molecule/*/verify.yml

@@ -40,9 +40,7 @@ jobs:
 
       - name: Install required Ansible collections
         run: |
-          ansible-galaxy collection install --clear-response-cache \
-            ansible.posix \
-            community.general
+          ansible-galaxy collection install --clear-response-cache -r requirements.yml
 
       - name: Install Podman
         run: |
