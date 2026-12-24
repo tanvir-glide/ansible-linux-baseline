@@ -210,7 +210,7 @@ Run the bootstrap playbook **once** against the fresh server. It prompts for the
 ansible-playbook -i hosts.ini bootstrap.yml
 ```
 
-> Connect as the user you intend to keep on the server (`ansible_user` in your `hosts.ini`) — it must already exist to log in initially. The bootstrap keeps SSH on the connection port (`ansible_port`, default 22) so port-22-only firewalls don't lock you out; `playbook.yml` moves it to `linux_baseline_ssh_port`. The bootstrap run needs `sshpass` on your host machine.
+> Connect as the user you intend to keep on the server (`ansible_user` in your `hosts.ini`); it must already exist to log in initially. The bootstrap keeps SSH on the connection port (`ansible_port`, default 22) so port-22-only firewalls don't lock you out; `playbook.yml` moves it to `linux_baseline_ssh_port`. The bootstrap run needs `sshpass` on your host machine.
 
 Then run the baseline playbook with `-K` so Ansible asks for your sudo password once per run (Ansible caches it in memory for the whole run; sudoers on the server is never modified):
 

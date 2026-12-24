@@ -2,7 +2,7 @@
 - name: Wait for the target to come up
   # Readiness lives here rather than in Terraform so the connection is
   # specified once and the port is chosen after a host is actually up.
-  # become: false — ansible.cfg sets it globally; the localhost probe must
+  # become: false - ansible.cfg sets it globally; the localhost probe must
   # not sudo on the control node.
   hosts: all
   gather_facts: false
