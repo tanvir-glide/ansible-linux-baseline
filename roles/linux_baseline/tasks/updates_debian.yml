@@ -1,15 +1,10 @@
 ---
-- name: Configure apt-listchanges for non-interactive automation
-  ansible.builtin.debconf:
-    name: apt-listchanges
-    question: apt-listchanges/confirm
-    value: "false"
-    vtype: select
-  when: ansible_facts['os_family'] == "Debian"
-
 - name: Enable automatic security updates
-  ansible.builtin.debconf:
-    name: unattended-upgrades
-    question: unattended-upgrades/enable_auto_updates
-    value: "true"
-    vtype: boolean
+  # Declarative config file instead of post-install debconf answers, which
+  # are a silent no-op unless followed by dpkg-reconfigure.
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    mode: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
