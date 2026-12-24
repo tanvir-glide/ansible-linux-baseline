@@ -34,17 +34,85 @@ linux_baseline_ssh_banner_default_text: |
   *                                                          *
   ************************************************************
 
-# Keep the system from rebooting by default
+# Admin group and SSH service name per OS family
+linux_baseline_admin_group: "{{ 'sudo' if ansible_facts['os_family'] == 'Debian' else 'wheel' }}"
+linux_baseline_ssh_service: "{{ 'ssh' if ansible_facts['os_family'] == 'Debian' else 'sshd' }}"
+
+# Reboot after a kernel update. Currently only implemented for Debian
+# (/var/run/reboot-required); RedHat hosts are never rebooted automatically.
 linux_baseline_reboot_on_kernel_update: false
 
 # Tailscale auth key used to join the tailnet automatically. Leave empty to
 # authenticate manually with 'tailscale up' before running this playbook.
 linux_baseline_tailscale_auth_key: ""
 
-# NTP pool servers for the distribution, e.g. 0.ubuntu.pool.ntp.org on Ubuntu
-# and 0.rocky.pool.ntp.org on Rocky. Override to point at your own NTP source.
+# NTP pool vendor segment, mapped from the detected distribution so each
+# family uses its real pool (ubuntu/debian/rhel). Distributions without a
+# known pool fall back to the global pool (N.pool.ntp.org).
+linux_baseline_ntp_vendor: >-
+  {{ {
+    'Ubuntu': 'ubuntu',
+    'Debian': 'debian',
+    'Rocky Linux': 'rhel',
+    'Rocky': 'rhel',
+    'AlmaLinux': 'rhel',
+    'CloudLinux': 'rhel',
+    'CentOS Stream': 'centos',
+    'CentOS Linux': 'centos',
+    'Fedora': 'fedora',
+  }.get(ansible_facts['distribution'], '') }}
+
+# NTP pool servers, built from the vendor segment above. Override the list
+# directly to point at your own NTP source.
 linux_baseline_ntp_servers:
-  - "0.{{ ansible_facts['distribution'] | lower }}.pool.ntp.org"
-  - "1.{{ ansible_facts['distribution'] | lower }}.pool.ntp.org"
-  - "2.{{ ansible_facts['distribution'] | lower }}.pool.ntp.org"
-  - "3.{{ ansible_facts['distribution'] | lower }}.pool.ntp.org"
+  - "{{ '0.' + (linux_baseline_ntp_vendor ~ '.' if linux_baseline_ntp_vendor | length > 0 else '') + 'pool.ntp.org' }}"
+  - "{{ '1.' + (linux_baseline_ntp_vendor ~ '.' if linux_baseline_ntp_vendor | length > 0 else '') + 'pool.ntp.org' }}"
+  - "{{ '2.' + (linux_baseline_ntp_vendor ~ '.' if linux_baseline_ntp_vendor | length > 0 else '') + 'pool.ntp.org' }}"
+  - "{{ '3.' + (linux_baseline_ntp_vendor ~ '.' if linux_baseline_ntp_vendor | length > 0 else '') + 'pool.ntp.org' }}"
+
+# fail2ban sshd jail settings
+linux_baseline_fail2ban_maxretry: 5
+linux_baseline_fail2ban_bantime: 24h
+linux_baseline_fail2ban_findtime: 10m
+linux_baseline_fail2ban_ignoreip:
+  - 127.0.0.1/8
+  - ::1
+  - 100.64.0.0/10
+
+# Sysctl parameters written to /etc/sysctl.d/99-custom.conf. Override the
+# dict in your inventory to tune individual keys without forking the role.
+linux_baseline_sysctl_params:
+  net.ipv4.tcp_syncookies: 1
+  net.ipv4.conf.all.rp_filter: 2
+  net.ipv4.conf.default.rp_filter: 2
+  net.ipv4.conf.all.accept_redirects: 0
+  net.ipv4.conf.default.accept_redirects: 0
+  net.ipv4.conf.all.secure_redirects: 0
+  net.ipv4.conf.default.secure_redirects: 0
+  net.ipv4.conf.all.send_redirects: 0
+  net.ipv4.conf.default.send_redirects: 0
+  net.ipv4.conf.all.accept_source_route: 0
+  net.ipv4.conf.default.accept_source_route: 0
+  net.ipv4.conf.all.log_martians: 1
+  net.ipv4.conf.default.log_martians: 1
+  net.ipv4.icmp_echo_ignore_broadcasts: 1
+  net.ipv4.icmp_ignore_bogus_error_responses: 1
+  net.ipv6.conf.all.accept_redirects: 0
+  net.ipv6.conf.default.accept_redirects: 0
+  net.ipv6.conf.all.accept_source_route: 0
+  net.ipv6.conf.default.accept_source_route: 0
+  kernel.randomize_va_space: 2
+  kernel.sysrq: 0
+  kernel.core_uses_pid: 1
+  kernel.dmesg_restrict: 1
+  kernel.kptr_restrict: 2
+  kernel.yama.ptrace_scope: 1
+  kernel.unprivileged_bpf_disabled: 1
+  kernel.kexec_load_disabled: 1
+  net.core.bpf_jit_harden: 2
+  dev.tty.ldisc_autoload: 0
+  fs.protected_hardlinks: 1
+  fs.protected_symlinks: 1
+  fs.protected_fifos: 2
+  fs.protected_regular: 2
+  fs.suid_dumpable: 0

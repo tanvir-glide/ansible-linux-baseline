@@ -1,17 +1,9 @@
 ---
 - name: Configure fail2ban
-  ansible.builtin.copy:
+  ansible.builtin.template:
+    src: jail.local.j2
     dest: /etc/fail2ban/jail.local
     mode: "0644"
-    content: |
-      [sshd]
-      enabled  = true
-      backend  = systemd
-      port     = {{ linux_baseline_ssh_port }}
-      maxretry = 5
-      bantime  = 24h
-      findtime = 10m
-      ignoreip = 127.0.0.1/8 ::1 100.64.0.0/10
   notify: Restart fail2ban service
 
 - name: Remove the old fail2ban jail file

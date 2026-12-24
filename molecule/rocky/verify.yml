@@ -3,52 +3,15 @@
   hosts: all
   become: true
   tasks:
-    - name: Gather package facts
-      ansible.builtin.package_facts:
-        manager: auto
+    - name: Run shared verification tasks
+      ansible.builtin.include_tasks: ../shared/verify_common.yml
+      vars:
+        verify_ssh_service: sshd
 
     - name: Assert firewalld is installed
       ansible.builtin.assert:
         that: "'firewalld' in ansible_facts.packages"
         fail_msg: "firewalld is not installed"
-
-    - name: Assert fail2ban is installed
-      ansible.builtin.assert:
-        that: "'fail2ban' in ansible_facts.packages"
-        fail_msg: "fail2ban is not installed"
-
-    - name: Assert SSH config disables root login
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config.d/00-baseline.conf
-        line: "PermitRootLogin no"
-        state: present
-      check_mode: true
-      register: result
-      failed_when: result.changed
-
-    - name: Assert SSH uses custom port
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config.d/00-baseline.conf
-        line: "Port 2222"
-        state: present
-      check_mode: true
-      register: result
-      failed_when: result.changed
-
-    - name: Assert password auth is disabled
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config.d/00-baseline.conf
-        line: "PasswordAuthentication no"
-        state: present
-      check_mode: true
-      register: result
-      failed_when: result.changed
-
-    - name: Assert SSH service is running and enabled
-      ansible.builtin.systemd:
-        name: sshd
-      register: ssh_service
-      failed_when: not (ssh_service.status.ActiveState == "active" and ssh_service.status.UnitFileState == "enabled")
 
     - name: Read runtime rich rules
       ansible.builtin.command: firewall-cmd --list-rich-rules
@@ -65,12 +28,22 @@
       register: trusted_interfaces
       changed_when: false
 
+    - name: Read default zone services
+      ansible.builtin.command: firewall-cmd --list-services
+      register: default_services
+      changed_when: false
+
     - name: Assert SSH rich rule posture matches exposure setting
       ansible.builtin.assert:
         that:
-          - (permanent_rules.stdout is search('port="2222"')) == (linux_baseline_expose_ssh_public | bool)
-          - (runtime_rules.stdout is search('port="2222"')) == (linux_baseline_expose_ssh_public | bool)
+          - (permanent_rules.stdout is search('port="' + linux_baseline_ssh_port + '"')) == (linux_baseline_expose_ssh_public | bool)
+          - (runtime_rules.stdout is search('port="' + linux_baseline_ssh_port + '"')) == (linux_baseline_expose_ssh_public | bool)
         fail_msg: "firewalld SSH rule posture does not match linux_baseline_expose_ssh_public"
+
+    - name: Assert default ssh service posture matches exposure setting
+      ansible.builtin.assert:
+        that: (default_services.stdout is search('(^| )ssh( |$)')) == (linux_baseline_expose_ssh_public | bool)
+        fail_msg: "firewalld default ssh service posture does not match linux_baseline_expose_ssh_public"
 
     - name: Assert tailscale interface is in the trusted zone
       ansible.builtin.assert:
@@ -99,10 +72,6 @@
         that: "'audit' in ansible_facts.packages"
         fail_msg: "audit is not installed"
 
-    - name: Read one kernel hardening value from the config file
-      ansible.builtin.command: grep -E '^kernel.sysrq = 0$' /etc/sysctl.d/99-custom.conf
-      changed_when: false
-
     - name: Read chrony's configured sources
       ansible.builtin.command: grep -E '^server .*\.pool\.ntp\.org iburst$' /etc/chrony.conf
       register: chrony_sources
@@ -110,9 +79,8 @@
 
     - name: Assert NTP pool servers are configured
       ansible.builtin.assert:
-        that: chrony_sources.stdout is search('rocky\.pool\.ntp\.org')
+        that: chrony_sources.stdout is search('pool\\.ntp\\.org')
         fail_msg: "chronyd does not use the configured NTP pool"
-
     - name: Check for a leftover ephemeral sudo grant
       ansible.builtin.stat:
         path: /etc/sudoers.d/ansible-ephemeral
@@ -142,22 +110,3 @@
       register: banner_directive
       # changed=True means the directive is missing: right only when disabled.
       failed_when: banner_directive.changed != (linux_baseline_ssh_banner | default('') | length == 0)
-
-    - name: Dump the loaded fail2ban configuration
-      ansible.builtin.command: fail2ban-client -d
-      register: f2b_dump
-      changed_when: false
-
-    - name: Assert that the sshd jail uses the configured SSH port
-      ansible.builtin.assert:
-        that: (f2b_dump.stdout + f2b_dump.stderr) is search('2222')
-        fail_msg: "The fail2ban configuration does not use SSH port 2222"
-
-    - name: Check the system crontab
-      ansible.builtin.stat:
-        path: /etc/crontab
-      register: crontab_stat
-
-    - name: Assert that the system crontab is root-only
-      ansible.builtin.assert:
-        that: not crontab_stat.stat.exists or crontab_stat.stat.mode == "0600"

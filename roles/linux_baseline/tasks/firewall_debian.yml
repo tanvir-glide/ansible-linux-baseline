@@ -22,12 +22,14 @@
     proto: tcp
   loop: "{{ linux_baseline_extra_tcp_ports }}"
 
-- name: Rate-limit SSH on public interface when exposed
+- name: Manage SSH rate limit according to exposure setting
+  # Driven directly by the variable in both directions: enabling exposure
+  # adds the rate-limited rule, disabling it removes the rule again.
   community.general.ufw:
     rule: limit
     port: "{{ linux_baseline_ssh_port }}"
     proto: tcp
-  when: linux_baseline_expose_ssh_public | bool
+    delete: "{{ not (linux_baseline_expose_ssh_public | bool) }}"
 
 - name: Enable UFW
   community.general.ufw:

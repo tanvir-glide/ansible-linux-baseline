@@ -1,0 +1,4 @@
+# Managed by ansible-linux-baseline
+{% for key, value in linux_baseline_sysctl_params | dictsort %}
+{{ key }} = {{ value }}
+{% endfor %}

@@ -1,55 +1,15 @@
 ---
-- name: Gather package facts
-  ansible.builtin.package_facts:
-    manager: auto
-
+# Verification tasks shared by the Debian-family scenarios (debian, ubuntu).
+# Include AFTER verify_common.yml, which gathers the package facts used here.
 - name: Assert UFW is installed
   ansible.builtin.assert:
     that: "'ufw' in ansible_facts.packages"
     fail_msg: "UFW is not installed"
 
-- name: Assert fail2ban is installed
-  ansible.builtin.assert:
-    that: "'fail2ban' in ansible_facts.packages"
-    fail_msg: "fail2ban is not installed"
-
 - name: Assert unattended-upgrades is installed
   ansible.builtin.assert:
     that: "'unattended-upgrades' in ansible_facts.packages"
     fail_msg: "unattended-upgrades is not installed"
-
-- name: Assert SSH config disables root login
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config.d/00-baseline.conf
-    line: "PermitRootLogin no"
-    state: present
-  check_mode: true
-  register: result
-  failed_when: result.changed
-
-- name: Assert SSH uses custom port
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config.d/00-baseline.conf
-    line: "Port 2222"
-    state: present
-  check_mode: true
-  register: result
-  failed_when: result.changed
-
-- name: Assert password auth is disabled
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config.d/00-baseline.conf
-    line: "PasswordAuthentication no"
-    state: present
-  check_mode: true
-  register: result
-  failed_when: result.changed
-
-- name: Assert SSH service is running and enabled
-  ansible.builtin.systemd:
-    name: ssh
-  register: ssh_service
-  failed_when: not (ssh_service.status.ActiveState == "active" and ssh_service.status.UnitFileState == "enabled")
 
 - name: Assert audit and PAM packages are installed
   ansible.builtin.assert:
@@ -58,28 +18,16 @@
       - "'libpam-tmpdir' in ansible_facts.packages"
     fail_msg: "auditd or libpam-tmpdir is not installed"
 
-- name: Read one kernel hardening value from the config file
-  ansible.builtin.command: grep -E '^kernel.sysrq = 0$' /etc/sysctl.d/99-custom.conf
+- name: Read automatic updates config
+  ansible.builtin.command: grep -E '^APT::Periodic::Unattended-Upgrade "1";' /etc/apt/apt.conf.d/20auto-upgrades
+  register: auto_upgrades
   changed_when: false
+  failed_when: false
 
-- name: Dump the loaded fail2ban configuration
-  ansible.builtin.command: fail2ban-client -d
-  register: f2b_dump
-  changed_when: false
-
-- name: Assert that the sshd jail uses the configured SSH port
+- name: Assert automatic security updates are enabled
   ansible.builtin.assert:
-    that: (f2b_dump.stdout + f2b_dump.stderr) is search('2222')
-    fail_msg: "The fail2ban configuration does not use SSH port 2222"
-
-- name: Check the system crontab
-  ansible.builtin.stat:
-    path: /etc/crontab
-  register: crontab_stat
-
-- name: Assert that the system crontab is root-only
-  ansible.builtin.assert:
-    that: not crontab_stat.stat.exists or crontab_stat.stat.mode == "0600"
+    that: auto_upgrades.rc == 0
+    fail_msg: "automatic updates are not enabled in /etc/apt/apt.conf.d/20auto-upgrades"
 
 - name: Check UFW status
   ansible.builtin.command: ufw status
@@ -93,7 +41,7 @@
 
 - name: Assert SSH rule posture matches exposure setting
   ansible.builtin.assert:
-    that: (ufw_status.stdout is search('2222/tcp')) == (linux_baseline_expose_ssh_public | bool)
+    that: (ufw_status.stdout is search(linux_baseline_ssh_port ~ '/tcp')) == (linux_baseline_expose_ssh_public | bool)
     fail_msg: "UFW SSH rule posture does not match linux_baseline_expose_ssh_public"
 
 - name: Read the configured NTP servers
@@ -103,7 +51,7 @@
 
 - name: Assert NTP pool servers are configured
   ansible.builtin.assert:
-    that: timesyncd_ntp.stdout is search('pool\.ntp\.org')
+    that: timesyncd_ntp.stdout is search('pool\\.ntp\\.org')
     fail_msg: "systemd-timesyncd does not use the configured NTP pool"
 
 - name: Check for a leftover ephemeral sudo grant

@@ -35,7 +35,7 @@ After a successful run the server will have:
 - SSH restricted to key-based authentication only on port `2222`, root login disabled
 - UFW enabled with default-deny incoming traffic, open `tailscale0` access, and optional SSH rate limiting when `linux_baseline_expose_ssh_public` is `true`
 - Fail2ban automatically banning after 5 failed attempts for 24 hour
-- Tailscale installed and running for remote access; the playbook fails fast if the node has not joined your tailnet (unless `linux_baseline_tailscale_auth_key` is set, in which case it joins automatically)
+- Tailscale installed and running for remote access; unless `linux_baseline_expose_ssh_public` is `true`, the playbook fails fast if the node has not joined your tailnet (set `linux_baseline_tailscale_auth_key` to join automatically)
 - System clock synchronized with NTP via the distribution's native service (systemd-timesyncd on Debian/Ubuntu, chronyd on Rocky), pool servers configurable via `linux_baseline_ntp_servers`
 - Automatic security updates applied via unattended-upgrades
 - Zram swap active, default `swap.img` removed
@@ -61,6 +61,9 @@ After a successful run the server will have:
 │   │   ├── converge.yml
 │   │   ├── molecule.yml
 │   │   └── verify.yml
+│   ├── shared
+│   │   ├── verify_common.yml
+│   │   └── verify_debian_family.yml
 │   └── ubuntu
 │       ├── converge.yml
 │       ├── molecule.yml
@@ -75,7 +78,10 @@ After a successful run the server will have:
         ├── handlers
         │   └── main.yml
         ├── templates
+        │   ├── 00-baseline.conf.j2
+        │   ├── 99-custom.conf.j2
         │   ├── chrony.conf.j2
+        │   ├── jail.local.j2
         │   └── timesyncd.conf.j2
         ├── tasks
         │   ├── base.yml
@@ -85,7 +91,6 @@ After a successful run the server will have:
         │   ├── kernel.yml
         │   ├── main.yml
         │   ├── ntp.yml
-        │   ├── selinux.yml
         │   ├── ssh.yml
         │   ├── system.yml
         │   ├── tailscale.yml
@@ -108,7 +113,7 @@ After a successful run the server will have:
 
 ### 1. Server Pre-configuration
 
-The only manual step left is making sure you have an SSH key pair. Everything else - admin user, key deployment, disabling password logins, passwordless sudo - is automated by a one-time bootstrap playbook (run in [step 5](#5-run-the-ansible-playbook)).
+The only manual step left is making sure you have an SSH key pair. Everything else - admin user, key deployment, disabling password logins - is automated by a one-time bootstrap playbook (run in [step 5](#5-run-the-ansible-playbook)).
 
 #### Step 0: Make a ssh key (if needed)
 
@@ -118,9 +123,9 @@ If you do not already have an SSH key pair on your **local machine**, generate a
 ssh-keygen -t ed25519
 ```
 
-That's it. The old manual sequence (ssh-copy-id, hand-editing `sshd_config`, `visudo`, testing logins) is replaced by `bootstrap.yml`, which does all of it in one idempotent run, in the same safe order: deploy your public key -> disable SSH password authentication -> grant passwordless sudo. You never log into the server by hand.
+That's it. The old manual sequence (ssh-copy-id, hand-editing `sshd_config`, `visudo`, testing logins) is replaced by `bootstrap.yml`, which does all of it in one idempotent run by reusing the role's SSH tasks: deploy your public key -> disable SSH password authentication (sshd restarts at the end of the play, once the key is in place). You never log into the server by hand.
 
-> The passwordless sudo from the bootstrap is temporary. The baseline playbook grants it to itself at the start of each run and removes it at the end (even on failure), so between runs `sudo` on the server asks for a password again, exactly as before the bootstrap.
+> sudoers is never modified by either playbook. `sudo` on the server keeps asking for its password between runs, exactly as before.
 
 
 ---
@@ -187,6 +192,8 @@ linux_baseline_tailscale_auth_key: ""        # Tailscale auth key for unattended
 > The pre-login banner is shown by sshd before authentication (via its `Banner` directive and `/etc/ssh/sshd_banner`), so it is visible to every connection attempt, including failed ones. It is off by default, setting `linux_baseline_ssh_banner` to `default` deploys the stock authorized-access warning, and any other non-empty value is used as the banner text verbatim.
 
 > You can also set these variables in your inventory. Inventory values override the defaults. You then do not need to edit the role.
+>
+> If you change `linux_baseline_ssh_port` from the default `2222`, set it in your inventory as well (e.g. `linux_baseline_ssh_port=2223` in `hosts.ini`) so the readiness probe in `playbook.yml` probes the right port.
 
 > Note: with `linux_baseline_manage_user_ssh_key` left as `false` (the default), the user-creation and key-deploy steps are skipped. When set to `true`, both `linux_baseline_username` and `linux_baseline_pub_key` must be set.
 
@@ -194,7 +201,7 @@ linux_baseline_tailscale_auth_key: ""        # Tailscale auth key for unattended
 
 ### 5. Run the Ansible playbook
 
-Run the bootstrap playbook **once** against the fresh server. It prompts for the server's initial SSH and sudo passwords, then sets up the admin user, your public key, passwordless sudo, and SSH key-only login:
+Run the bootstrap playbook **once** against the fresh server. It prompts for the server's initial SSH and sudo passwords, then reuses the role's SSH tasks to set up the admin user, your public key, and SSH key-only login:
 
 ```bash
 ansible-playbook -i hosts.ini bootstrap.yml
@@ -202,7 +209,7 @@ ansible-playbook -i hosts.ini bootstrap.yml
 
 > Connect as the user you intend to keep on the server (`ansible_user` in your `hosts.ini`). The bootstrap run needs `sshpass` on your host machine.
 
-Then run the baseline playbook. Because sudo is back to its normal password behavior between runs, add `-K` so Ansible asks for your sudo password once per run; it grants itself passwordless sudo for the duration of the run and revokes it at the end:
+Then run the baseline playbook with `-K` so Ansible asks for your sudo password once per run (Ansible caches it in memory for the whole run; sudoers on the server is never modified):
 
 ```bash
 ansible-playbook -i hosts.ini playbook.yml -K
@@ -213,13 +220,13 @@ ansible-playbook -i hosts.ini playbook.yml -K
 | Tag       | What it does                   |
 | -----------| --------------------------------|
 | packages  | System update + base packages  |
-| ssh       | SSH hardening + key deployment |
-| security  | ufw/firewalld, fail2ban, automatic updates, SELinux |
+| ssh       | SSH hardening + key deployment + SELinux port labeling |
+| security  | ufw/firewalld, fail2ban, automatic updates |
 | tailscale | Mesh VPN service               |
 | kernel    | kernel hardening parameters (sysctl) |
 | system    | zram, swap file removal, crontab permissions, NTP time sync |
 
-> Base packages install on every run, whatever tag you choose. A tag-limited run on a new host then has all the packages it needs. The system upgrade and the reboot check run only on a full run and with `--tags packages`.
+> Tag-limited runs skip the base package install. On a fresh host, run `--tags packages` first so the packages each section needs are present.
 
 ``` bash
 # Security hardening only
@@ -238,7 +245,7 @@ ansible-playbook -i hosts.ini playbook.yml -K --skip-tags system
 
 - ### **Playbook fails at the first task with "sudo: a password is required"**
 
-  Sudo on the server requires a password between runs (by design). Run the playbook with `-K` and enter your sudo password when prompted. If a run was killed before it could clean up (network loss, Ctrl-C at the wrong moment), a temporary NOPASSWD file may be left at `/etc/sudoers.d/ansible-ephemeral`; re-run the playbook with `-K` and it removes that file at the end, restoring password sudo.
+  Sudo on the server requires a password (by design, and neither playbook modifies sudoers). Run the playbook with `-K` and enter your sudo password when prompted; Ansible reuses it for the rest of the run.
 
 
 - ### **UFW locked me out of SSH**
@@ -252,7 +259,7 @@ ansible-playbook -i hosts.ini playbook.yml -K --skip-tags system
 
 - ### **Playbook fails with "node is not authenticated to a tailnet"**
 
-  By default SSH is only reachable over the tailnet, so the playbook refuses to finish on a node that has not joined one. Either run `sudo tailscale up` on the host and re-run the playbook, or set `linux_baseline_tailscale_auth_key` in your inventory so the playbook joins the tailnet itself.
+  With `linux_baseline_expose_ssh_public: false` (the default) SSH is expected to be reachable over the tailnet, so the playbook refuses to finish on a node that has not joined one. Either run `sudo tailscale up` on the host and re-run the playbook, or set `linux_baseline_tailscale_auth_key` in your inventory so the playbook joins the tailnet itself. The check is skipped when `linux_baseline_expose_ssh_public: true`, since the host stays reachable over public SSH.
 
 ### For manual step-by-step setup without Ansible, see [Manual Setup](./docs/MANUAL_SETUP.md).
 

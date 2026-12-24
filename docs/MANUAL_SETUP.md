@@ -8,10 +8,10 @@
 
 - [1. System Update](#1-system-update)
 - [2. Install Baseline Packages](#2-install-baseline-packages)
-- [3. SSH](3-ssh)
+- [3. SSH](#3-ssh)
 - [4. SSH Keys (Client Side)](#4-ssh-keys-client-side)
-- [5. Firewall](5-firewall)
-  - [UFW - Ubuntu/Debian]((#ufw-debianubuntu))
+- [5. Firewall](#5-firewall)
+  - [UFW - Ubuntu/Debian](#ufw-debianubuntu)
   - [Firewalld - Rocky/AlmaLinux](#firewalld-rockyalmalinux)
 - [6. Fail2ban](#6-fail2ban)
 - [7. Automatic Security Updates](#7-automatic-security-updates)

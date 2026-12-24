@@ -11,6 +11,12 @@
   ansible.builtin.import_tasks: ntp.yml
   tags: system
 
+- name: Download & Install tailscale
+  # Runs before the firewall so a default-deny ruleset can never lock the
+  # operator out before tailnet connectivity has been established.
+  ansible.builtin.import_tasks: tailscale.yml
+  tags: tailscale
+
 - name: Configure firewall
   ansible.builtin.include_tasks:
     file: "firewall_{{ ansible_facts['os_family'] | lower }}.yml"
@@ -22,11 +28,9 @@
   ansible.builtin.import_tasks: fail2ban.yml
   tags: security
 
-- name: Download & Install tailscale
-  ansible.builtin.import_tasks: tailscale.yml
-  tags: tailscale
-
 - name: Apply SSH hardening
+  # Also labels the SSH port for SELinux before sshd is restarted, so
+  # --tags ssh works on SELinux-enforcing RedHat hosts.
   ansible.builtin.import_tasks: ssh.yml
   tags: ssh
 
@@ -43,9 +47,4 @@
     file: "updates_{{ ansible_facts['os_family'] | lower }}.yml"
     apply:
       tags: security
-  tags: security
-
-- name: Configure SELinux
-  ansible.builtin.import_tasks: selinux.yml
-  when: ansible_facts['os_family'] == "RedHat"
   tags: security

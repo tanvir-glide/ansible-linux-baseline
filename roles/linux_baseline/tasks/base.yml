@@ -19,15 +19,15 @@
     name: epel-release
     state: present
   when: ansible_facts['os_family'] == "RedHat"
-  tags: always
 
 - name: Install baseline pkgs
   ansible.builtin.package:
     name: "{{ linux_baseline_packages }}"
     state: present
-    update_cache: true
-  tags: always
 
+# Note: linux_baseline_reboot_on_kernel_update currently only reboots on
+# Debian (/var/run/reboot-required). RedHat hosts are never rebooted
+# automatically.
 - name: Reboot after a kernel update (Debian)
   when:
     - ansible_facts['os_family'] == "Debian"
