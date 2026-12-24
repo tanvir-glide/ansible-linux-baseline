@@ -42,7 +42,7 @@
 
     - name: Assert default ssh service posture matches exposure setting
       ansible.builtin.assert:
-        that: ("'ssh' in default_services.stdout.split()) == (linux_baseline_expose_ssh_public | bool)
+        that: (default_services.stdout is search('(^| )ssh( |$)')) == (linux_baseline_expose_ssh_public | bool)
         fail_msg: "firewalld default ssh service posture does not match linux_baseline_expose_ssh_public"
 
     - name: Assert tailscale interface is in the trusted zone
