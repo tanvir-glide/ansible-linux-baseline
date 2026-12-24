@@ -89,6 +89,13 @@
     mode: "0755"
   when: ansible_facts['os_family'] == 'Debian'
 
+- name: Ensure SSH host keys exist
+  # sshd -t and the service restart both require host keys. Debian
+  # generates them at package install; minimal Rocky containers do not.
+  ansible.builtin.command: /usr/bin/ssh-keygen -A
+  register: linux_baseline_ssh_keygen
+  changed_when: "'Generating' in (linux_baseline_ssh_keygen.stdout + linux_baseline_ssh_keygen.stderr)"
+
 - name: Validate sshd configuration
   # Runs before the restart handler so an invalid drop-in never takes
   # down sshd.
