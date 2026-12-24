@@ -12,6 +12,6 @@ MaxSessions 2
 TCPKeepAlive no
 X11Forwarding no
 AllowAgentForwarding no
-{% if linux_baseline_ssh_banner | length > 0 %}
+{% if linux_baseline_ssh_banner | trim | length > 0 %}
 Banner /etc/ssh/sshd_banner
 {% endif %}

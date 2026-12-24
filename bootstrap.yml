@@ -5,12 +5,16 @@
 #   ansible-playbook -i hosts.ini bootstrap.yml      (prompts for passwords)
 #   ansible-playbook -i hosts.ini playbook.yml -K    (from now on)
 #
-# It reuses the role's SSH tasks: the admin user is created, your public key
-# is deployed, and the SSH hardening drop-in disables password authentication
-# (sshd is restarted at the end of the play, once the key is in place). The
-# role's defaults and inventory both apply, so linux_baseline_pub_key works
-# exactly as it does for playbook.yml. sudo keeps requiring its password;
-# pass -K to playbook.yml on every run.
+# It reuses the role's SSH tasks: ansible_user must already exist to log in
+# initially; the task ensures /bin/bash and sudo/wheel membership, your
+# public key is deployed, and the SSH hardening drop-in disables password
+# authentication (sshd is restarted at the end of the play, once the key is
+# in place). The SSH port stays on the connection port (ansible_port,
+# default 22) during bootstrap so port-22-only firewalls don't lock you out
+# before playbook.yml runs; the port move to linux_baseline_ssh_port happens
+# there. The role's defaults and inventory both apply, so
+# linux_baseline_pub_key works exactly as it does for playbook.yml. sudo
+# keeps requiring its password; pass -K to playbook.yml on every run.
 - name: Bootstrap a fresh server for key-based automation
   hosts: all
   become: true
@@ -31,3 +35,6 @@
       vars:
         linux_baseline_manage_user_ssh_key: true
         linux_baseline_username: "{{ ansible_user | default('') }}"
+        # Keep the connection port during bootstrap so port-22-only firewalls
+        # don't lock out before playbook.yml runs, and re-runs stay idempotent.
+        linux_baseline_ssh_port: "{{ ansible_port | default('22') }}"

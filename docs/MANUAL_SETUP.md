@@ -149,6 +149,8 @@ sudo ufw status verbose
 sudo systemctl enable --now firewalld
 sudo firewall-cmd --permanent --zone=trusted --add-interface=tailscale0
 sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="0.0.0.0/0" port port="2222" protocol="tcp" limit value="5/m" accept'
+sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv6" source address="::/0" port port="2222" protocol="tcp" limit value="5/m" accept'
+sudo firewall-cmd --permanent --remove-service=ssh
 sudo firewall-cmd --reload
 ```
 
@@ -162,7 +164,7 @@ Enable and configure for SSH:
 sudo systemctl enable --now fail2ban
 ```
 
-Create `/etc/fail2ban/jail.d/sshd.conf`:
+Create `/etc/fail2ban/jail.local`:
 
 ```ini
 [sshd]

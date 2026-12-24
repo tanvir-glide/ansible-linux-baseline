@@ -79,8 +79,10 @@ linux_baseline_fail2ban_ignoreip:
   - ::1
   - 100.64.0.0/10
 
-# Sysctl parameters written to /etc/sysctl.d/99-custom.conf. Override the
-# dict in your inventory to tune individual keys without forking the role.
+# Sysctl parameters written to /etc/sysctl.d/99-custom.conf. To tune
+# individual keys without replacing the whole dict (Ansible's default
+# hash_behaviour=replace would wipe the other keys), override
+# linux_baseline_sysctl_overrides in your inventory instead.
 linux_baseline_sysctl_params:
   net.ipv4.tcp_syncookies: 1
   net.ipv4.conf.all.rp_filter: 2
@@ -116,3 +118,7 @@ linux_baseline_sysctl_params:
   fs.protected_fifos: 2
   fs.protected_regular: 2
   fs.suid_dumpable: 0
+
+# Per-key overrides merged on top of linux_baseline_sysctl_params.
+# Example: { kernel.sysrq: 1 }
+linux_baseline_sysctl_overrides: {}

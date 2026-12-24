@@ -54,14 +54,14 @@
     src: sshd_banner.j2
     dest: /etc/ssh/sshd_banner
     mode: "0644"
-  when: linux_baseline_ssh_banner | length > 0
+  when: linux_baseline_ssh_banner | trim | length > 0
   notify: Restart ssh service
 
 - name: Remove pre-login banner when disabled
   ansible.builtin.file:
     path: /etc/ssh/sshd_banner
     state: absent
-  when: linux_baseline_ssh_banner | length == 0
+  when: linux_baseline_ssh_banner | trim | length == 0
   notify: Restart ssh service
 
 - name: Remove cloud-init sshd override

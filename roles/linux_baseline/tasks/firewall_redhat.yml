@@ -38,12 +38,11 @@
     - family: ipv6
       source: "::/0"
 
-- name: Manage default SSH service (port 22) according to exposure setting
-  # sshd is moved to linux_baseline_ssh_port by the role, so firewalld's
-  # default ssh service must not leave port 22 open when SSH is not
-  # publicly exposed.
+- name: Disable default SSH service (port 22)
+  # SSH is managed by the rate-limited rich rule above; leaving the
+  # default ssh service enabled opens port 22 without rate limiting.
   ansible.posix.firewalld:
     service: ssh
     permanent: true
     immediate: true
-    state: "{{ 'enabled' if (linux_baseline_expose_ssh_public | bool) else 'disabled' }}"
+    state: disabled
