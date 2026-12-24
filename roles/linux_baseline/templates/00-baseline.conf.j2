@@ -1,0 +1,17 @@
+# Managed by ansible-linux-baseline
+Port {{ linux_baseline_ssh_port }}
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+KbdInteractiveAuthentication no
+AllowTcpForwarding no
+ClientAliveCountMax 2
+LogLevel VERBOSE
+MaxAuthTries 3
+MaxSessions 2
+TCPKeepAlive no
+X11Forwarding no
+AllowAgentForwarding no
+{% if linux_baseline_ssh_banner | length > 0 %}
+Banner /etc/ssh/sshd_banner
+{% endif %}

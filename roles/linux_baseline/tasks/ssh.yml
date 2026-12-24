@@ -1,49 +1,4 @@
 ---
-- name: SSH Hardening
-  ansible.builtin.copy:
-    dest: /etc/ssh/sshd_config.d/00-baseline.conf
-    mode: "0644"
-    content: |
-      Port {{ linux_baseline_ssh_port }}
-      PermitRootLogin no
-      PasswordAuthentication no
-      PubkeyAuthentication yes
-      KbdInteractiveAuthentication no
-      AllowTcpForwarding no
-      ClientAliveCountMax 2
-      LogLevel VERBOSE
-      MaxAuthTries 3
-      MaxSessions 2
-      TCPKeepAlive no
-      X11Forwarding no
-      AllowAgentForwarding no
-      {% if linux_baseline_ssh_banner | length > 0 %}Banner /etc/ssh/sshd_banner{% endif %}
-  notify: Restart ssh service
-
-- name: Deploy pre-login banner text
-  ansible.builtin.copy:
-    dest: /etc/ssh/sshd_banner
-    # 'default' selects the stock warning; anything else is used verbatim.
-    content: "{{ (linux_baseline_ssh_banner_default_text
-        if linux_baseline_ssh_banner == 'default'
-        else linux_baseline_ssh_banner) | trim }}\n"
-    mode: "0644"
-  when: linux_baseline_ssh_banner | length > 0
-  notify: Restart ssh service
-
-- name: Remove pre-login banner when disabled
-  ansible.builtin.file:
-    dest: /etc/ssh/sshd_banner
-    state: absent
-  when: linux_baseline_ssh_banner | length == 0
-  notify: Restart ssh service
-
-- name: Remove cloud-init sshd override
-  ansible.builtin.file:
-    path: /etc/ssh/sshd_config.d/50-cloud-init.conf
-    state: absent
-  notify: Restart ssh service
-
 - name: Validate user configuration when managing user SSH key
   ansible.builtin.assert:
     that:
@@ -63,5 +18,79 @@
 - name: Deploy public key for target user
   ansible.posix.authorized_key:
     user: "{{ linux_baseline_username }}"
-    key: "{{ lookup('file', linux_baseline_pub_key) }}"
+    key: "{{ lookup('ansible.builtin.file', linux_baseline_pub_key) }}"
   when: linux_baseline_manage_user_ssh_key | bool
+
+- name: Ensure policycoreutils-python-utils is installed (Required for SELinux management)
+  ansible.builtin.dnf:
+    name: policycoreutils-python-utils
+    state: present
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - (ansible_facts.get('selinux') or {}).get('status', '') == 'enabled'
+
+- name: Allow SSH to use the configured port in SELinux
+  # Must run before sshd is restarted on a non-standard port, otherwise
+  # sshd cannot bind the port on SELinux-enforcing RedHat hosts.
+  community.general.seport:
+    ports: "{{ linux_baseline_ssh_port }}"
+    proto: tcp
+    setype: ssh_port_t
+    state: present
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - (ansible_facts.get('selinux') or {}).get('status', '') == 'enabled'
+
+- name: Apply SSH hardening drop-in
+  ansible.builtin.template:
+    src: 00-baseline.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-baseline.conf
+    mode: "0644"
+  notify: Restart ssh service
+
+- name: Deploy pre-login banner text
+  # 'default' selects the stock warning; anything else is used verbatim.
+  ansible.builtin.template:
+    src: sshd_banner.j2
+    dest: /etc/ssh/sshd_banner
+    mode: "0644"
+  when: linux_baseline_ssh_banner | length > 0
+  notify: Restart ssh service
+
+- name: Remove pre-login banner when disabled
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_banner
+    state: absent
+  when: linux_baseline_ssh_banner | length == 0
+  notify: Restart ssh service
+
+- name: Remove cloud-init sshd override
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d/50-cloud-init.conf
+    state: absent
+  notify: Restart ssh service
+
+- name: Remove stale bootstrap sshd drop-in
+  # Older bootstrap.yml runs wrote 00-bootstrap.conf; the canonical
+  # drop-in is 00-baseline.conf now.
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d/00-bootstrap.conf
+    state: absent
+  notify: Restart ssh service
+
+- name: Ensure ssh privilege separation directory exists (Debian)
+  # The Debian init script normally creates this; containers and fresh
+  # installs may not have it, and sshd -t fails without it.
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Validate sshd configuration
+  # Runs before the restart handler so an invalid drop-in never takes
+  # down sshd.
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
