@@ -2,3 +2,14 @@
 
 # Host is container or not check
 linux_baseline_is_container: "{{ ansible_facts['virtualization_type'] | default('') in ['docker', 'podman', 'lxc', 'container'] }}"
+
+# Packages common to every supported OS family. The OS-specific lists in
+# vars/<os_family>.yml compose from this shared base.
+linux_baseline_common_packages:
+  - curl
+  - git
+  - btop
+  - vim
+  - openssh-server
+  - fail2ban
+  - python3-systemd

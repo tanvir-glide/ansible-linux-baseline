@@ -1,24 +1,10 @@
 ---
-linux_baseline_packages:
-  - curl
-  - git
-  - btop
-  - vim
-  - openssh-server
-  - fail2ban
-  - python3-systemd
-  - unattended-upgrades
-  - apt-listchanges
-  - ufw
-  - systemd-timesyncd
-  - auditd
-  - libpam-tmpdir
+linux_baseline_packages: >-
+  {{ linux_baseline_common_packages +
+  ['unattended-upgrades', 'apt-listchanges', 'ufw', 'systemd-timesyncd', 'auditd', 'libpam-tmpdir'] }}
 
 linux_baseline_zram_package: zram-tools
 linux_baseline_zram_service: zramswap
-linux_baseline_firewall_package: ufw
-linux_baseline_admin_group: sudo
-linux_baseline_ssh_service: ssh
 linux_baseline_timesync_service: systemd-timesyncd
 linux_baseline_timesync_config_src: timesyncd.conf.j2
 linux_baseline_timesync_config_path: /etc/systemd/timesyncd.conf
