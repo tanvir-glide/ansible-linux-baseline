@@ -1,54 +1,48 @@
 ---
-- name: Install zram kernel modules (Ubuntu)
-  ansible.builtin.apt:
-    name: "linux-modules-extra-{{ ansible_facts['kernel'] }}"
-    state: present
-  when:
-    - ansible_facts['distribution'] == "Ubuntu"
-    - not linux_baseline_is_container
-
-- name: Install zram
-  ansible.builtin.package:
-    name: "{{ linux_baseline_zram_package }}"
-    state: present
+- name: Configure zram and swap (skipped in containers)
   when: not linux_baseline_is_container
-
-- name: Reload systemd daemon
-  ansible.builtin.systemd:
-    daemon_reload: true
-
-- name: Ensuring zram is up and running
-  ansible.builtin.systemd:
-    name: "{{ linux_baseline_zram_service }}"
-    state: started
-    enabled: true
-  when: not linux_baseline_is_container
-
-- name: Remove the legacy swap file (Debian)
-  when:
-    - ansible_facts['os_family'] == "Debian"
-    - not linux_baseline_is_container
   block:
-    - name: List active swap devices
-      ansible.builtin.command: swapon --show=NAME --noheadings
-      register: linux_baseline_active_swap
-      changed_when: false
+    - name: Install zram kernel modules (Ubuntu)
+      ansible.builtin.apt:
+        name: "linux-modules-extra-{{ ansible_facts['kernel'] }}"
+        state: present
+      when: ansible_facts['distribution'] == "Ubuntu"
 
-    - name: Disable swap.img
-      ansible.builtin.command: swapoff /swap.img
-      when: "'/swap.img' in linux_baseline_active_swap.stdout"
-      changed_when: true
+    - name: Install zram
+      ansible.builtin.package:
+        name: "{{ linux_baseline_zram_package }}"
+        state: present
 
-    - name: Remove swap.img from fstab
-      ansible.builtin.lineinfile:
-        path: /etc/fstab
-        regexp: '^\s*/swap\.img\b'
-        state: absent
+    - name: Ensure zram is up and running
+      ansible.builtin.systemd:
+        name: "{{ linux_baseline_zram_service }}"
+        state: started
+        enabled: true
+        daemon_reload: true
 
-    - name: Delete swapfile
-      ansible.builtin.file:
-        path: /swap.img
-        state: absent
+    - name: Remove the legacy swap file (Debian)
+      when: ansible_facts['os_family'] == "Debian"
+      block:
+        - name: List active swap devices
+          ansible.builtin.command: swapon --show=NAME --noheadings
+          register: linux_baseline_active_swap
+          changed_when: false
+
+        - name: Disable swap.img
+          ansible.builtin.command: swapoff /swap.img
+          when: "'/swap.img' in linux_baseline_active_swap.stdout"
+          changed_when: true
+
+        - name: Remove swap.img from fstab
+          ansible.builtin.lineinfile:
+            path: /etc/fstab
+            regexp: '^\s*/swap\.img\b'
+            state: absent
+
+        - name: Delete swapfile
+          ansible.builtin.file:
+            path: /swap.img
+            state: absent
 
 - name: Check that the system crontab exists
   ansible.builtin.stat:

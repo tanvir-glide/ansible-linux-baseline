@@ -1,0 +1,9 @@
+# Managed by ansible-linux-baseline
+[sshd]
+enabled  = true
+backend  = systemd
+port     = {{ linux_baseline_ssh_port }}
+maxretry = {{ linux_baseline_fail2ban_maxretry }}
+bantime  = {{ linux_baseline_fail2ban_bantime }}
+findtime = {{ linux_baseline_fail2ban_findtime }}
+ignoreip = {{ linux_baseline_fail2ban_ignoreip | join(' ') }}
