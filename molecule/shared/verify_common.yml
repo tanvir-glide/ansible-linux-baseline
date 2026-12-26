@@ -42,11 +42,37 @@
       - ((('banner /etc/ssh/sshd_banner') in sshd_effective.stdout_lines) == ((linux_baseline_ssh_banner | default('') | trim | length) > 0))
     fail_msg: "The effective sshd Banner directive does not match linux_baseline_ssh_banner"
 
-- name: Assert SSH service is running and enabled
+- name: Read SSH service state
   ansible.builtin.systemd:
     name: "{{ verify_ssh_service }}"
   register: ssh_service
-  failed_when: not (ssh_service.status.ActiveState == "active" and ssh_service.status.UnitFileState == "enabled")
+  changed_when: false
+  failed_when: false
+
+- name: Read SSH socket state (Debian family, when present)
+  ansible.builtin.systemd:
+    name: "{{ verify_ssh_service }}.socket"
+  register: ssh_socket
+  changed_when: false
+  failed_when: false
+  when: verify_ssh_service == 'ssh'
+
+- name: Assert SSH is running and enabled directly or via socket activation
+  # Ubuntu 24.04 enables ssh.socket and leaves ssh.service disabled;
+  # the socket triggers the service on connection. Accept either the
+  # service enabled itself, or an active socket with an active service.
+  ansible.builtin.assert:
+    that:
+      - >-
+        ssh_service.status.ActiveState == "active" and
+        (ssh_service.status.UnitFileState == "enabled" or
+         (verify_ssh_service == 'ssh' and
+          ssh_socket.status is defined and
+          ssh_socket.status.ActiveState == "active" and
+          ssh_socket.status.UnitFileState == "enabled"))
+    fail_msg: >-
+      SSH is not enabled for boot, neither directly nor via socket
+      activation (service={{ verify_ssh_service }}, socket={{ verify_ssh_service }}.socket)
 
 - name: Read one kernel hardening value from the config file
   ansible.builtin.command: grep -E '^kernel.sysrq = 0$' /etc/sysctl.d/99-custom.conf
