@@ -32,7 +32,7 @@
 - name: Assert effective SSH keepalive settings
   ansible.builtin.assert:
     that:
-      - "('clientaliveinterval ' ~ (linux_baseline_ssh_client_alive_interval | string)) in sshd_effective.stdout_lines"
+      - "('clientaliveinterval ' ~ (linux_baseline_ssh_client_alive_interval | default(300) | string)) in sshd_effective.stdout_lines"
       - "'clientalivecountmax 2' in sshd_effective.stdout_lines"
     fail_msg: "The effective sshd keepalive settings do not match the baseline"
 
