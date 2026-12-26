@@ -7,4 +7,4 @@ linux_baseline_zram_package: zram-tools
 linux_baseline_zram_service: zramswap
 linux_baseline_timesync_service: systemd-timesyncd
 linux_baseline_timesync_config_src: timesyncd.conf.j2
-linux_baseline_timesync_config_path: /etc/systemd/timesyncd.conf
+linux_baseline_timesync_config_path: /etc/systemd/timesyncd.conf.d/99-baseline.conf

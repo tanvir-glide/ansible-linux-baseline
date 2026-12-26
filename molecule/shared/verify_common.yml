@@ -13,32 +13,34 @@
     that: "'fail2ban' in ansible_facts.packages"
     fail_msg: "fail2ban is not installed"
 
-- name: Assert SSH config disables root login
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config.d/00-baseline.conf
-    line: "PermitRootLogin no"
-    state: present
-  check_mode: true
-  register: result
-  failed_when: result.changed
+- name: Read effective SSH configuration
+  # sshd -T checks the merged configuration, not just the drop-in text.
+  ansible.builtin.command: /usr/sbin/sshd -T
+  register: sshd_effective
+  changed_when: false
 
-- name: Assert SSH uses custom port
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config.d/00-baseline.conf
-    line: "Port {{ linux_baseline_ssh_port }}"
-    state: present
-  check_mode: true
-  register: result
-  failed_when: result.changed
+- name: Assert effective SSH port and authentication hardening
+  ansible.builtin.assert:
+    that:
+      - "('port ' ~ (linux_baseline_ssh_port | string)) in sshd_effective.stdout_lines"
+      - "'permitrootlogin no' in sshd_effective.stdout_lines"
+      - "'passwordauthentication no' in sshd_effective.stdout_lines"
+    fail_msg: >-
+      The effective sshd configuration does not use the configured port with
+      root and password login disabled.
 
-- name: Assert password auth is disabled
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config.d/00-baseline.conf
-    line: "PasswordAuthentication no"
-    state: present
-  check_mode: true
-  register: result
-  failed_when: result.changed
+- name: Assert effective SSH keepalive settings
+  ansible.builtin.assert:
+    that:
+      - "('clientaliveinterval ' ~ (linux_baseline_ssh_client_alive_interval | string)) in sshd_effective.stdout_lines"
+      - "'clientalivecountmax 2' in sshd_effective.stdout_lines"
+    fail_msg: "The effective sshd keepalive settings do not match the baseline"
+
+- name: Assert effective SSH banner directive
+  ansible.builtin.assert:
+    that:
+      - ((('banner /etc/ssh/sshd_banner') in sshd_effective.stdout_lines) == ((linux_baseline_ssh_banner | default('') | trim | length) > 0))
+    fail_msg: "The effective sshd Banner directive does not match linux_baseline_ssh_banner"
 
 - name: Assert SSH service is running and enabled
   ansible.builtin.systemd:
@@ -50,15 +52,48 @@
   ansible.builtin.command: grep -E '^kernel.sysrq = 0$' /etc/sysctl.d/99-custom.conf
   changed_when: false
 
-- name: Dump the loaded fail2ban configuration
-  ansible.builtin.command: fail2ban-client -d
-  register: f2b_dump
+- name: Read fail2ban sshd jail status
+  ansible.builtin.command: fail2ban-client status sshd
+  register: f2b_status
   changed_when: false
+  retries: 5
+  delay: 2
+  until: f2b_status.rc == 0
+  failed_when: f2b_status.rc != 0
 
-- name: Assert that the sshd jail uses the configured SSH port
+- name: Assert that the fail2ban sshd jail is active
   ansible.builtin.assert:
-    that: (f2b_dump.stdout + f2b_dump.stderr) is search(linux_baseline_ssh_port | string)
-    fail_msg: "The fail2ban configuration does not use the configured SSH port"
+    that: f2b_status.stdout is search('Status for the jail')
+    fail_msg: "The fail2ban sshd jail is not active"
+
+- name: Read the fail2ban sshd jail port from its INI stanza
+  # Current fail2ban does not provide `get sshd port`; parse only [sshd]
+  # instead of searching the full configuration dump for a port substring.
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_python_interpreter | default('/usr/bin/python3') }}"
+      - -c
+      - |
+        import configparser, sys
+        parser = configparser.ConfigParser(interpolation=None)
+        with open('/etc/fail2ban/jail.local', encoding='utf-8') as stream:
+            parser.read_file(stream)
+        if not parser.has_section('sshd'):
+            sys.exit(1)
+        actual = parser.get('sshd', 'port', fallback='').strip()
+        print(actual)
+        sys.exit(0 if actual == sys.argv[1] else 1)
+      - "{{ linux_baseline_ssh_port | string }}"
+  register: f2b_port
+  changed_when: false
+  failed_when: false
+
+- name: Assert that only the sshd jail uses the configured SSH port
+  ansible.builtin.assert:
+    that:
+      - f2b_port.rc == 0
+      - (f2b_port.stdout | trim) == (linux_baseline_ssh_port | string)
+    fail_msg: "The fail2ban sshd jail does not use the configured SSH port"
 
 - name: Check the system crontab
   ansible.builtin.stat:
@@ -86,20 +121,10 @@
 
 - name: Assert banner file presence matches linux_baseline_ssh_banner
   ansible.builtin.assert:
-    that: banner_file.stat.exists == (linux_baseline_ssh_banner | default('') | trim | length > 0)
+    that: banner_file.stat.exists == ((linux_baseline_ssh_banner | default('') | trim | length) > 0)
     fail_msg: "The banner file posture does not match linux_baseline_ssh_banner"
-
-- name: Assert the Banner directive matches linux_baseline_ssh_banner
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config.d/00-baseline.conf
-    line: "Banner /etc/ssh/sshd_banner"
-    state: present
-  check_mode: true
-  register: banner_directive
-  # changed=True means the directive is missing: right only when disabled.
-  failed_when: banner_directive.changed != (linux_baseline_ssh_banner | default('') | trim | length == 0)
 
 - name: Assert the default banner text is deployed when selected
   ansible.builtin.command: grep -q 'AUTHORIZED ACCESS ONLY' /etc/ssh/sshd_banner
-  when: linux_baseline_ssh_banner | default('') == 'default'
+  when: (linux_baseline_ssh_banner | default('') | trim) == 'default'
   changed_when: false

@@ -18,32 +18,51 @@
   ansible.builtin.dnf:
     name: epel-release
     state: present
-  when: ansible_facts['os_family'] == "RedHat"
+  when:
+    - ansible_facts['os_family'] == "RedHat"
+    - ansible_facts['distribution'] != 'Fedora'
 
 - name: Install baseline pkgs
   ansible.builtin.package:
     name: "{{ linux_baseline_packages }}"
     state: present
 
-# Note: linux_baseline_reboot_on_kernel_update currently only reboots on
-# Debian (/var/run/reboot-required). RedHat hosts are never rebooted
-# automatically.
-- name: Reboot after a kernel update (Debian)
+- name: Reboot after a kernel update when requested
+  # Debian: /var/run/reboot-required, written by update-notifier and
+  # kernel hooks. RedHat: needs-restarting -r (dnf-utils) exits 1 when a
+  # reboot is required. Both signals are checked only when the operator
+  # opted in with linux_baseline_reboot_on_kernel_update: true.
   when:
-    - ansible_facts['os_family'] == "Debian"
     - linux_baseline_reboot_on_kernel_update | bool
     - not linux_baseline_is_container
   block:
-    - name: Check if a reboot is required
+    - name: Check if a reboot is required (Debian)
       ansible.builtin.stat:
         path: /var/run/reboot-required
-      register: linux_baseline_reboot_required
+      register: linux_baseline_reboot_required_file
+      when: ansible_facts['os_family'] == "Debian"
+
+    - name: Check if a reboot is required (RedHat)
+      ansible.builtin.command: needs-restarting -r
+      register: linux_baseline_needs_restarting
+      changed_when: false
+      failed_when: linux_baseline_needs_restarting.rc not in [0, 1]
+      when: ansible_facts['os_family'] == "RedHat"
+
+    - name: Set reboot fact from distro signal
+      ansible.builtin.set_fact:
+        linux_baseline_reboot_needed: >-
+          {{
+            (linux_baseline_reboot_required_file.stat.exists | default(false))
+            if ansible_facts['os_family'] == "Debian"
+            else (linux_baseline_needs_restarting.rc | default(0) == 1)
+          }}
 
     - name: Reboot to load the new kernel
       ansible.builtin.reboot:
-      when: linux_baseline_reboot_required.stat.exists
+      when: linux_baseline_reboot_needed | bool
 
     - name: Refresh facts after the reboot
       ansible.builtin.setup:
         gather_subset: min
-      when: linux_baseline_reboot_required.stat.exists
+      when: linux_baseline_reboot_needed | bool

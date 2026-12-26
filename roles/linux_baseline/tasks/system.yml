@@ -1,4 +1,24 @@
 ---
+- name: Warn about a pending Ubuntu kernel reboot
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - not linux_baseline_is_container
+    - not (linux_baseline_reboot_on_kernel_update | bool)
+  block:
+    - name: Check for a pending kernel reboot
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: linux_baseline_pending_reboot
+
+    - name: Explain the kernel and zram mismatch
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: /var/run/reboot-required exists. linux-modules-extra-{{ ansible_facts['kernel'] }}
+          targets the currently running kernel; zram may fail after the next manual reboot unless
+          linux_baseline_reboot_on_kernel_update: true is used, or the host is rebooted and the
+          playbook is re-run.
+      when: linux_baseline_pending_reboot.stat.exists
+
 - name: Configure zram and swap (skipped in containers)
   when: not linux_baseline_is_container
   block:
@@ -30,7 +50,7 @@
 
         - name: Disable swap.img
           ansible.builtin.command: swapoff /swap.img
-          when: "'/swap.img' in linux_baseline_active_swap.stdout"
+          when: "'/swap.img' in (linux_baseline_active_swap.stdout_lines | map('trim') | list)"
           changed_when: true
 
         - name: Remove swap.img from fstab

@@ -1,4 +1,27 @@
 ---
+- name: Check tailnet connectivity before changing the firewall
+  ansible.builtin.command: tailscale status
+  register: linux_baseline_firewall_tailscale_status
+  changed_when: false
+  failed_when: false
+  when:
+    - not (linux_baseline_expose_ssh_public | bool)
+    - not linux_baseline_is_container
+    - "'tailscale' in (ansible_skip_tags | default([]))"
+
+- name: Assert tailnet connectivity before changing the firewall
+  ansible.builtin.assert:
+    that:
+      - linux_baseline_firewall_tailscale_status.rc == 0
+    fail_msg: >-
+      Tailscale is skipped and SSH is not publicly exposed, but this node is not
+      connected to a tailnet. Set linux_baseline_expose_ssh_public: true, join a
+      tailnet first, or stop skipping the tailscale tag.
+  when:
+    - not (linux_baseline_expose_ssh_public | bool)
+    - not linux_baseline_is_container
+    - "'tailscale' in (ansible_skip_tags | default([]))"
+
 - name: Deny incoming traffic by default
   community.general.ufw:
     default: deny
@@ -22,9 +45,20 @@
     proto: tcp
   loop: "{{ linux_baseline_extra_tcp_ports }}"
 
+- name: Remove stale SSH rate limit rules for previous ports
+  # Changing linux_baseline_ssh_port does not by itself remove the old
+  # rule. List the old port in linux_baseline_previous_ssh_ports.
+  community.general.ufw:
+    rule: limit
+    port: "{{ item }}"
+    proto: tcp
+    delete: true
+  loop: "{{ linux_baseline_previous_ssh_ports | default([]) | map('string') | list }}"
+  when: (item | string) != (linux_baseline_ssh_port | string)
+
 - name: Manage SSH rate limit according to exposure setting
-  # Driven directly by the variable in both directions: enabling exposure
-  # adds the rate-limited rule, disabling it removes the rule again.
+  # UFW's rule: limit is applied per source IP. This differs from firewalld's
+  # global rich-rule bucket; fail2ban provides per-IP brute-force protection.
   community.general.ufw:
     rule: limit
     port: "{{ linux_baseline_ssh_port }}"

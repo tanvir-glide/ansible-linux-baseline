@@ -5,22 +5,39 @@
   register: linux_baseline_tailscale_check
 
 - name: Install Tailscale
+  # Tailscale's signed apt/dnf repositories are the preferred long-term
+  # installation method. Until that migration, keep the installer in a
+  # private temporary directory rather than a predictable /tmp path.
   when: not linux_baseline_tailscale_check.stat.exists
   block:
+    - name: Create a private Tailscale installer directory
+      ansible.builtin.tempfile:
+        state: directory
+      register: linux_baseline_tailscale_install_dir
+
+    - name: Restrict the Tailscale installer directory
+      ansible.builtin.file:
+        path: "{{ linux_baseline_tailscale_install_dir.path }}"
+        state: directory
+        mode: "0700"
+
     - name: Download Tailscale installer script
       ansible.builtin.get_url:
         url: https://tailscale.com/install.sh
-        dest: /tmp/tailscale-install.sh
-        mode: "0755"
+        dest: "{{ linux_baseline_tailscale_install_dir.path }}/tailscale-install.sh"
+        mode: "0700"
 
     - name: Execute Tailscale installer script
-      ansible.builtin.command: /tmp/tailscale-install.sh
+      ansible.builtin.command: "{{ linux_baseline_tailscale_install_dir.path }}/tailscale-install.sh"
       changed_when: true
   always:
-    - name: Remove Tailscale installer script
+    - name: Remove the private Tailscale installer directory
       ansible.builtin.file:
-        path: /tmp/tailscale-install.sh
+        path: "{{ linux_baseline_tailscale_install_dir.path }}"
         state: absent
+      when:
+        - linux_baseline_tailscale_install_dir is defined
+        - linux_baseline_tailscale_install_dir.path is defined
 
 - name: Ensure tailscaled is running and enabled
   ansible.builtin.systemd:
@@ -37,13 +54,41 @@
   failed_when: false
 
 - name: Join tailnet with auth key when provided
-  ansible.builtin.command:
-    cmd: "tailscale up --auth-key={{ linux_baseline_tailscale_auth_key }}"
-  no_log: true
-  changed_when: true
+  # Tailscale 1.106.7 supports --auth-key=file:<path>. The key is written to
+  # a 0600 file and only its path appears in argv; no_log also suppresses the
+  # command output. The tempfile is removed even when the join fails.
   when:
     - linux_baseline_tailscale_auth_key | length > 0
     - linux_baseline_tailscale_status.rc != 0
+  block:
+    - name: Create a Tailscale auth-key tempfile
+      ansible.builtin.tempfile:
+        state: file
+      register: linux_baseline_tailscale_auth_key_file
+
+    - name: Write the Tailscale auth key to the tempfile
+      ansible.builtin.copy:
+        content: "{{ linux_baseline_tailscale_auth_key }}\n"
+        dest: "{{ linux_baseline_tailscale_auth_key_file.path }}"
+        mode: "0600"
+      no_log: true
+
+    - name: Join tailnet without exposing the auth key in argv
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - up
+          - "--auth-key=file:{{ linux_baseline_tailscale_auth_key_file.path }}"
+      no_log: true
+      changed_when: true
+  always:
+    - name: Remove the Tailscale auth-key tempfile
+      ansible.builtin.file:
+        path: "{{ linux_baseline_tailscale_auth_key_file.path }}"
+        state: absent
+      when:
+        - linux_baseline_tailscale_auth_key_file is defined
+        - linux_baseline_tailscale_auth_key_file.path is defined
 
 - name: Re-check tailscale authentication state
   ansible.builtin.command: tailscale status

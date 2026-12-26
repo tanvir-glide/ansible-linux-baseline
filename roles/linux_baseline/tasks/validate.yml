@@ -1,0 +1,17 @@
+---
+- name: Assert a supported operating system family
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.get('os_family', '') in ['Debian', 'RedHat']
+    fail_msg: >-
+      Unsupported OS family '{{ ansible_facts['os_family'] | default('unknown') }}'.
+      Supported OS families are Debian and RedHat.
+
+- name: Assert the configured SSH port is valid
+  ansible.builtin.assert:
+    that:
+      - (linux_baseline_ssh_port | string) is match('^[0-9]+$')
+      - 1 <= (linux_baseline_ssh_port | int) <= 65535
+    fail_msg: >-
+      linux_baseline_ssh_port must be a decimal TCP port from 1 to 65535;
+      got '{{ linux_baseline_ssh_port }}'.

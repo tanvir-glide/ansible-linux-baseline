@@ -7,7 +7,7 @@ driver:
 
 platforms:
   - name: ubuntu-instance
-    image: docker.io/geerlingguy/docker-ubuntu2204-ansible:latest
+    image: docker.io/geerlingguy/docker-ubuntu2204-ansible@sha256:7e1366f83879daaf2880f0bdf71c88c5202113d7e62676a64431b303c8a2a5cc
     pre_build_image: true
     privileged: true
     command: /lib/systemd/systemd
@@ -33,3 +33,7 @@ provisioner:
 
 verifier:
   name: ansible
+
+# Molecule runs converge twice by default in 'molecule test' and fails
+# if the second run reports changes. is_default_sequence stays true so
+# idempotence is checked on every CI run for this scenario.

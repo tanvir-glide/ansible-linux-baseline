@@ -36,8 +36,8 @@
     - name: Assert SSH rich rule posture matches exposure setting
       ansible.builtin.assert:
         that:
-          - (permanent_rules.stdout is search('port="' + linux_baseline_ssh_port + '"')) == (linux_baseline_expose_ssh_public | bool)
-          - (runtime_rules.stdout is search('port="' + linux_baseline_ssh_port + '"')) == (linux_baseline_expose_ssh_public | bool)
+          - (permanent_rules.stdout is search('port="' ~ (linux_baseline_ssh_port | string) ~ '"')) == (linux_baseline_expose_ssh_public | bool)
+          - (runtime_rules.stdout is search('port="' ~ (linux_baseline_ssh_port | string) ~ '"')) == (linux_baseline_expose_ssh_public | bool)
         fail_msg: "firewalld SSH rule posture does not match linux_baseline_expose_ssh_public"
 
     - name: Assert default ssh service is disabled

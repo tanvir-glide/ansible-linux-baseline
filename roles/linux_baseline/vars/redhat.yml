@@ -1,5 +1,7 @@
 ---
-linux_baseline_packages: "{{ linux_baseline_common_packages + ['dnf-automatic', 'firewalld', 'audit'] }}"
+# Rocky 10's chrony package (4.8-2.el10) has no /etc/chrony.d include in
+# /etc/chrony.conf. Keep managing that main file; see README.md.
+linux_baseline_packages: "{{ linux_baseline_common_packages + ['dnf-automatic', 'firewalld', 'audit', 'chrony', 'dnf-utils'] }}"
 
 linux_baseline_zram_package:
   - zram-generator

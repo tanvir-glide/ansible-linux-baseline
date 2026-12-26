@@ -5,8 +5,15 @@ linux_baseline_expose_ssh_public: false
 # Extra TCP ports to allow (e.g. ["80", "443"] or ["4533"])
 linux_baseline_extra_tcp_ports: []
 
+# firewalld zone for baseline rules. Empty resolves the active default zone.
+linux_baseline_firewalld_zone: ""
+
 # Target user name for optional user and SSH key setup
 linux_baseline_username: ""
+
+# Login shell for the optional user. Set to an empty string to preserve the
+# account's existing shell (for example zsh or fish).
+linux_baseline_user_shell: "/bin/bash"
 
 # Set to true to create the user and add the SSH public key
 linux_baseline_manage_user_ssh_key: false
@@ -16,6 +23,15 @@ linux_baseline_pub_key: "~/.ssh/id_ed25519.pub"
 
 # Port for SSH
 linux_baseline_ssh_port: "2222"
+
+# Previously used SSH ports whose firewall rules should be removed.
+# Set this when you change linux_baseline_ssh_port so the old UFW limit
+# rule or firewalld rich rules do not linger. Entries equal to the
+# current linux_baseline_ssh_port are ignored.
+linux_baseline_previous_ssh_ports: []
+
+# SSH keepalive interval in seconds; the count is fixed at 2 in the drop-in.
+linux_baseline_ssh_client_alive_interval: 300
 
 # Pre-login SSH banner, shown before authentication. Set to 'default' for the
 # stock authorized-access warning below, or to any custom text. Empty (the
@@ -38,8 +54,9 @@ linux_baseline_ssh_banner_default_text: |
 linux_baseline_admin_group: "{{ 'sudo' if ansible_facts['os_family'] == 'Debian' else 'wheel' }}"
 linux_baseline_ssh_service: "{{ 'ssh' if ansible_facts['os_family'] == 'Debian' else 'sshd' }}"
 
-# Reboot after a kernel update. Currently only implemented for Debian
-# (/var/run/reboot-required); RedHat hosts are never rebooted automatically.
+# Reboot after a kernel update when the running kernel is outdated.
+# Debian checks /var/run/reboot-required; RedHat checks with
+# needs-restarting -r from dnf-utils. Skipped in containers.
 linux_baseline_reboot_on_kernel_update: false
 
 # Tailscale auth key used to join the tailnet automatically. Leave empty to
@@ -60,7 +77,7 @@ linux_baseline_ntp_vendor: >-
     'CentOS Stream': 'centos',
     'CentOS Linux': 'centos',
     'Fedora': 'fedora',
-  }.get(ansible_facts['distribution'], '') }}
+  }.get(ansible_facts.get('distribution', ''), '') }}
 
 # NTP pool servers, built from the vendor segment above. Override the list
 # directly to point at your own NTP source.

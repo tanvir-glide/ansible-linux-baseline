@@ -5,6 +5,7 @@ PasswordAuthentication no
 PubkeyAuthentication yes
 KbdInteractiveAuthentication no
 AllowTcpForwarding no
+ClientAliveInterval {{ linux_baseline_ssh_client_alive_interval }}
 ClientAliveCountMax 2
 LogLevel VERBOSE
 MaxAuthTries 3
@@ -12,6 +13,6 @@ MaxSessions 2
 TCPKeepAlive no
 X11Forwarding no
 AllowAgentForwarding no
-{% if linux_baseline_ssh_banner | trim | length > 0 %}
+{% if (linux_baseline_ssh_banner | default('') | trim | length) > 0 %}
 Banner /etc/ssh/sshd_banner
 {% endif %}

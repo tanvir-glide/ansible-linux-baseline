@@ -4,7 +4,11 @@
     that:
       - linux_baseline_username | length > 0
       - linux_baseline_pub_key | length > 0
-    fail_msg: "Set linux_baseline_username and linux_baseline_pub_key when linux_baseline_manage_user_ssh_key is true."
+      - linux_baseline_username != 'root'
+    fail_msg: >-
+      Set linux_baseline_username and linux_baseline_pub_key when
+      linux_baseline_manage_user_ssh_key is true. The username must not be
+      'root': PermitRootLogin no would lock out root.
   when: linux_baseline_manage_user_ssh_key | bool
 
 - name: Ensure target user exists in admin group
@@ -12,7 +16,7 @@
     name: "{{ linux_baseline_username }}"
     groups: "{{ linux_baseline_admin_group }}"
     append: true
-    shell: /bin/bash
+    shell: "{{ linux_baseline_user_shell if (linux_baseline_user_shell | length > 0) else omit }}"
   when: linux_baseline_manage_user_ssh_key | bool
 
 - name: Deploy public key for target user
@@ -31,7 +35,8 @@
 
 - name: Allow SSH to use the configured port in SELinux
   # Must run before sshd is restarted on a non-standard port, otherwise
-  # sshd cannot bind the port on SELinux-enforcing RedHat hosts.
+  # sshd cannot bind the port on SELinux-enforcing RedHat hosts. Port 22 is
+  # already covered by SELinux's built-in SSH mapping.
   community.general.seport:
     ports: "{{ linux_baseline_ssh_port }}"
     proto: tcp
@@ -40,43 +45,7 @@
   when:
     - ansible_facts['os_family'] == 'RedHat'
     - (ansible_facts.get('selinux') or {}).get('status', '') == 'enabled'
-
-- name: Apply SSH hardening drop-in
-  ansible.builtin.template:
-    src: 00-baseline.conf.j2
-    dest: /etc/ssh/sshd_config.d/00-baseline.conf
-    mode: "0644"
-  notify: Restart ssh service
-
-- name: Deploy pre-login banner text
-  # 'default' selects the stock warning; anything else is used verbatim.
-  ansible.builtin.template:
-    src: sshd_banner.j2
-    dest: /etc/ssh/sshd_banner
-    mode: "0644"
-  when: linux_baseline_ssh_banner | trim | length > 0
-  notify: Restart ssh service
-
-- name: Remove pre-login banner when disabled
-  ansible.builtin.file:
-    path: /etc/ssh/sshd_banner
-    state: absent
-  when: linux_baseline_ssh_banner | trim | length == 0
-  notify: Restart ssh service
-
-- name: Remove cloud-init sshd override
-  ansible.builtin.file:
-    path: /etc/ssh/sshd_config.d/50-cloud-init.conf
-    state: absent
-  notify: Restart ssh service
-
-- name: Remove stale bootstrap sshd drop-in
-  # Older bootstrap.yml runs wrote 00-bootstrap.conf; the canonical
-  # drop-in is 00-baseline.conf now.
-  ansible.builtin.file:
-    path: /etc/ssh/sshd_config.d/00-bootstrap.conf
-    state: absent
-  notify: Restart ssh service
+    - (linux_baseline_ssh_port | string) != '22'
 
 - name: Ensure ssh privilege separation directory exists (Debian)
   # The Debian init script normally creates this; containers and fresh
@@ -96,8 +65,91 @@
   register: linux_baseline_ssh_keygen
   changed_when: "'Generating' in (linux_baseline_ssh_keygen.stdout + linux_baseline_ssh_keygen.stderr)"
 
-- name: Validate sshd configuration
-  # Runs before the restart handler so an invalid drop-in never takes
-  # down sshd.
-  ansible.builtin.command: /usr/sbin/sshd -t
-  changed_when: false
+- name: Deploy pre-login banner text
+  # 'default' selects the stock warning; anything else is used verbatim.
+  ansible.builtin.template:
+    src: sshd_banner.j2
+    dest: /etc/ssh/sshd_banner
+    mode: "0644"
+  when: (linux_baseline_ssh_banner | default('') | trim | length) > 0
+  notify: Restart ssh service
+
+- name: Remove pre-login banner when disabled
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_banner
+    state: absent
+  when: (linux_baseline_ssh_banner | default('') | trim | length) == 0
+  notify: Restart ssh service
+
+- name: Remove cloud-init sshd override
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d/50-cloud-init.conf
+    state: absent
+  notify: Restart ssh service
+
+- name: Remove stale bootstrap sshd drop-in
+  # Older bootstrap.yml runs wrote 00-bootstrap.conf; the canonical
+  # drop-in is 00-baseline.conf now.
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d/00-bootstrap.conf
+    state: absent
+  notify: Restart ssh service
+
+- name: Check for an existing SSH baseline drop-in
+  ansible.builtin.stat:
+    path: /etc/ssh/sshd_config.d/00-baseline.conf
+  register: linux_baseline_sshd_baseline_stat
+
+- name: Create a temporary SSH configuration snapshot
+  ansible.builtin.tempfile:
+    state: file
+    suffix: .conf
+  register: linux_baseline_sshd_snapshot
+
+- name: Snapshot the existing SSH baseline drop-in
+  ansible.builtin.copy:
+    src: /etc/ssh/sshd_config.d/00-baseline.conf
+    dest: "{{ linux_baseline_sshd_snapshot.path }}"
+    remote_src: true
+    mode: "0600"
+  when: linux_baseline_sshd_baseline_stat.stat.exists
+
+- name: Install and validate the SSH hardening drop-in
+  block:
+    - name: Apply SSH hardening drop-in
+      ansible.builtin.template:
+        src: 00-baseline.conf.j2
+        dest: /etc/ssh/sshd_config.d/00-baseline.conf
+        mode: "0644"
+      notify: Restart ssh service
+
+    - name: Validate sshd configuration
+      # A bad drop-in must not take down sshd. The rescue below restores the
+      # previous file (or removes a newly created one) before failing.
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+  rescue:
+    - name: Restore the previous SSH baseline drop-in
+      ansible.builtin.copy:
+        src: "{{ linux_baseline_sshd_snapshot.path }}"
+        dest: /etc/ssh/sshd_config.d/00-baseline.conf
+        remote_src: true
+        mode: "0644"
+      when: linux_baseline_sshd_baseline_stat.stat.exists
+
+    - name: Remove the invalid SSH baseline drop-in
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/00-baseline.conf
+        state: absent
+      when: not linux_baseline_sshd_baseline_stat.stat.exists
+
+    - name: Fail after restoring the SSH configuration
+      ansible.builtin.fail:
+        msg: >-
+          sshd configuration validation failed. The previous 00-baseline.conf
+          was restored, or the new file was removed because none existed.
+  always:
+    - name: Remove the temporary SSH configuration snapshot
+      ansible.builtin.file:
+        path: "{{ linux_baseline_sshd_snapshot.path }}"
+        state: absent

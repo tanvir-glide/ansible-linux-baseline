@@ -16,6 +16,10 @@
   when: not linux_baseline_is_container
 
 - name: Reload sysctl
-  ansible.builtin.command: sysctl --system
+  ansible.builtin.command: sysctl -p /etc/sysctl.d/99-custom.conf
+  register: linux_baseline_sysctl_reload
   changed_when: false
+  failed_when: >-
+    linux_baseline_sysctl_reload.rc != 0 or
+    ((linux_baseline_sysctl_reload.stdout + linux_baseline_sysctl_reload.stderr) is search('(?i)(error|unknown|cannot|invalid|failed|denied)'))
   when: not linux_baseline_is_container

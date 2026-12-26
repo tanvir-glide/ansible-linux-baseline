@@ -1,1 +1,1 @@
-{{ (linux_baseline_ssh_banner_default_text if linux_baseline_ssh_banner == 'default' else linux_baseline_ssh_banner) | trim }}
+{{ (linux_baseline_ssh_banner_default_text if (linux_baseline_ssh_banner | default('') | trim) == 'default' else (linux_baseline_ssh_banner | default(''))) | trim }}
