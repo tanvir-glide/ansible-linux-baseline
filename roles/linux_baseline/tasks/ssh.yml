@@ -105,6 +105,9 @@
     state: file
     suffix: .conf
   register: linux_baseline_sshd_snapshot
+  # Transient scratch file for rollback, not desired state, so this
+  # must not report changed on every run (Molecule idempotence).
+  changed_when: false
 
 - name: Snapshot the existing SSH baseline drop-in
   ansible.builtin.copy:
@@ -112,6 +115,7 @@
     dest: "{{ linux_baseline_sshd_snapshot.path }}"
     remote_src: true
     mode: "0600"
+  changed_when: false
   when: linux_baseline_sshd_baseline_stat.stat.exists
 
 - name: Install and validate the SSH hardening drop-in
@@ -153,3 +157,4 @@
       ansible.builtin.file:
         path: "{{ linux_baseline_sshd_snapshot.path }}"
         state: absent
+      changed_when: false
