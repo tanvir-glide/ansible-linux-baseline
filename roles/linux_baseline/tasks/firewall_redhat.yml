@@ -1,9 +1,43 @@
 ---
+- name: Check tailnet connectivity before changing the firewall
+  ansible.builtin.command: tailscale status
+  register: linux_baseline_firewall_tailscale_status
+  changed_when: false
+  failed_when: false
+  when:
+    - not (linux_baseline_expose_ssh_public | bool)
+    - not linux_baseline_is_container
+    - "'tailscale' in (ansible_skip_tags | default([]))"
+
+- name: Assert tailnet connectivity before changing the firewall
+  ansible.builtin.assert:
+    that:
+      - linux_baseline_firewall_tailscale_status.rc == 0
+    fail_msg: >-
+      Tailscale is skipped and SSH is not publicly exposed, but this node is not
+      connected to a tailnet. Set linux_baseline_expose_ssh_public: true, join a
+      tailnet first, or stop skipping the tailscale tag.
+  when:
+    - not (linux_baseline_expose_ssh_public | bool)
+    - not linux_baseline_is_container
+    - "'tailscale' in (ansible_skip_tags | default([]))"
+
 - name: Start and enable firewalld
   ansible.builtin.systemd:
     name: firewalld
     state: started
     enabled: true
+
+- name: Read the firewalld default zone
+  ansible.builtin.command: firewall-cmd --get-default-zone
+  register: linux_baseline_firewalld_default_zone
+  changed_when: false
+  when: linux_baseline_firewalld_zone | length == 0
+
+- name: Resolve the firewalld zone
+  ansible.builtin.set_fact:
+    linux_baseline_firewalld_zone: "{{ linux_baseline_firewalld_default_zone.stdout | trim }}"
+  when: linux_baseline_firewalld_zone | length == 0
 
 - name: Allow Tailscale
   ansible.posix.firewalld:
@@ -15,16 +49,41 @@
 
 - name: Allow configured extra TCP ports
   ansible.posix.firewalld:
+    zone: "{{ linux_baseline_firewalld_zone }}"
     port: "{{ item }}/tcp"
     permanent: true
     immediate: true
     state: enabled
   loop: "{{ linux_baseline_extra_tcp_ports }}"
 
-- name: Manage SSH rate limit rich rules according to exposure setting
-  # Driven directly by the variable in both directions: enabling exposure
-  # adds the rate-limited rules, disabling it removes them again.
+- name: Remove stale SSH rich rules for previous ports
+  # Changing linux_baseline_ssh_port does not by itself remove the old
+  # rules. List the old port in linux_baseline_previous_ssh_ports.
   ansible.posix.firewalld:
+    zone: "{{ linux_baseline_firewalld_zone }}"
+    rich_rule: >-
+      rule family="{{ item[1].family }}" source address="{{ item[1].source }}"
+      port port="{{ item[0] }}" protocol="tcp"
+      limit value="5/m" accept
+    permanent: true
+    immediate: true
+    state: disabled
+  loop: >-
+    {{
+      (linux_baseline_previous_ssh_ports | default([]) | map('string') | list)
+      | product([
+          {'family': 'ipv4', 'source': '0.0.0.0/0'},
+          {'family': 'ipv6', 'source': '::/0'}
+        ])
+    }}
+  when: (item[0] | string) != (linux_baseline_ssh_port | string)
+
+- name: Manage SSH rate limit rich rules according to exposure setting
+  # firewalld's rich-rule limit value="5/m" is a global bucket across all
+  # source IPs matching the family, unlike UFW's per-source-IP rule: limit.
+  # fail2ban supplies per-IP brute-force protection.
+  ansible.posix.firewalld:
+    zone: "{{ linux_baseline_firewalld_zone }}"
     rich_rule: >-
       rule family="{{ item.family }}" source address="{{ item.source }}"
       port port="{{ linux_baseline_ssh_port }}" protocol="tcp"
@@ -38,12 +97,12 @@
     - family: ipv6
       source: "::/0"
 
-- name: Manage default SSH service (port 22) according to exposure setting
-  # sshd is moved to linux_baseline_ssh_port by the role, so firewalld's
-  # default ssh service must not leave port 22 open when SSH is not
-  # publicly exposed.
+- name: Disable default SSH service (port 22)
+  # SSH is managed by the rate-limited rich rule above; leaving the
+  # default ssh service enabled opens port 22 without rate limiting.
   ansible.posix.firewalld:
+    zone: "{{ linux_baseline_firewalld_zone }}"
     service: ssh
     permanent: true
     immediate: true
-    state: "{{ 'enabled' if (linux_baseline_expose_ssh_public | bool) else 'disabled' }}"
+    state: disabled

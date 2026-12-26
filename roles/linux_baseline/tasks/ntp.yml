@@ -1,4 +1,13 @@
 ---
+- name: Ensure the timesyncd drop-in directory exists (Debian)
+  ansible.builtin.file:
+    path: /etc/systemd/timesyncd.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: ansible_facts['os_family'] == 'Debian'
+
 - name: Configure time synchronization
   ansible.builtin.template:
     src: "{{ linux_baseline_timesync_config_src }}"

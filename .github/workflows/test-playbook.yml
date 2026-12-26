@@ -7,18 +7,36 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        # Node 24 runtime; SHA resolved from the GitHub release.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Ansible
+      - name: Set up Python
+        # Node 24 runtime; SHA resolved from the GitHub release.
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install Ansible and lint tools
         run: |
-          pip install ansible ansible-lint
+          python -m pip install --upgrade pip
+          python -m pip install \
+            ansible-core==2.22.1 \
+            ansible-lint==26.11.1
           ansible-galaxy collection install --clear-response-cache -r requirements.yml
 
       - name: Lint playbooks and roles
         run: |
           ansible-lint playbook.yml bootstrap.yml roles/ molecule/*/converge.yml molecule/*/verify.yml
+
+      - name: Check playbook syntax
+        run: |
+          ansible-playbook -i localhost, --syntax-check playbook.yml
+          ansible-playbook -i localhost, --syntax-check bootstrap.yml

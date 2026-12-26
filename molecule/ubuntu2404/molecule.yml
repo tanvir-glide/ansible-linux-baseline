@@ -1,0 +1,40 @@
+---
+dependency:
+  name: galaxy
+
+driver:
+  name: podman
+
+platforms:
+  - name: ubuntu2404-instance
+    image: docker.io/geerlingguy/docker-ubuntu2404-ansible@sha256:1429b3dd5fa4d141105cd24aa2e07c13927da4e68291ba37b1c035ea67556a85
+    pre_build_image: true
+    privileged: true
+    command: /lib/systemd/systemd
+    capabilities:
+      - SYS_ADMIN
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    extra_opts:
+      - "--cgroupns=host"
+
+provisioner:
+  name: ansible
+  options:
+    skip-tags: tailscale
+  env:
+    ANSIBLE_ROLES_PATH: "../../roles"
+  inventory:
+    group_vars:
+      all:
+        linux_baseline_pub_key: ""
+        linux_baseline_ssh_port: "2222"
+        # Exercise UFW's per-source-IP rule: limit branch on Ubuntu 24.04.
+        linux_baseline_expose_ssh_public: true
+
+verifier:
+  name: ansible
+
+# Molecule runs converge twice by default in 'molecule test' and fails
+# if the second run reports changes. is_default_sequence stays true so
+# idempotence is checked on every CI run for this scenario.

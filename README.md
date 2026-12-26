@@ -33,11 +33,11 @@ A minimal, opinionated Ansible playbook for hardening a fresh ubuntu/rocky serve
 After a successful run the server will have:
 
 - SSH restricted to key-based authentication only on port `2222`, root login disabled
-- UFW enabled with default-deny incoming traffic, open `tailscale0` access, and optional SSH rate limiting when `linux_baseline_expose_ssh_public` is `true`
+- UFW (Debian/Ubuntu) or firewalld (Rocky) enabled with default-deny incoming traffic, open `tailscale0` access, and optional SSH rate limiting when `linux_baseline_expose_ssh_public` is `true`. UFW's `rule: limit` is per source IP; firewalld's rich-rule `limit value="5/m"` is a global bucket across matching source IPs, so fail2ban provides the per-IP brute-force protection
 - Fail2ban automatically banning after 5 failed attempts for 24 hour
 - Tailscale installed and running for remote access; unless `linux_baseline_expose_ssh_public` is `true`, the playbook fails fast if the node has not joined your tailnet (set `linux_baseline_tailscale_auth_key` to join automatically)
 - System clock synchronized with NTP via the distribution's native service (systemd-timesyncd on Debian/Ubuntu, chronyd on Rocky), pool servers configurable via `linux_baseline_ntp_servers`
-- Automatic security updates applied via unattended-upgrades
+- Automatic security updates applied via unattended-upgrades (Debian/Ubuntu) or dnf-automatic (Rocky)
 - Zram swap active, default `swap.img` removed
 
 ---
@@ -49,6 +49,9 @@ After a successful run the server will have:
 ├── ansible.cfg
 ├── bootstrap.yml
 ├── CHANGELOG.md
+├── CONTRIBUTING.md
+├── examples
+│   └── hosts.ini.example
 ├── docs
 │   └── MANUAL_SETUP.md
 ├── LICENSE
@@ -64,7 +67,11 @@ After a successful run the server will have:
 │   ├── shared
 │   │   ├── verify_common.yml
 │   │   └── verify_debian_family.yml
-│   └── ubuntu
+│   ├── ubuntu
+│       ├── converge.yml
+│       ├── molecule.yml
+│       └── verify.yml
+│   └── ubuntu2404
 │       ├── converge.yml
 │       ├── molecule.yml
 │       └── verify.yml
@@ -82,6 +89,7 @@ After a successful run the server will have:
         │   ├── 99-custom.conf.j2
         │   ├── chrony.conf.j2
         │   ├── jail.local.j2
+        │   ├── sshd_banner.j2
         │   └── timesyncd.conf.j2
         ├── tasks
         │   ├── base.yml
@@ -90,6 +98,7 @@ After a successful run the server will have:
         │   ├── firewall_redhat.yml
         │   ├── kernel.yml
         │   ├── main.yml
+        │   ├── validate.yml
         │   ├── ntp.yml
         │   ├── ssh.yml
         │   ├── system.yml
@@ -106,14 +115,14 @@ After a successful run the server will have:
 
 ### Prerequisites
 
-- Server running **Ubuntu 22.04+ or Rocky Linux 10+**, reachable over SSH with its initial password login
+- Server running **Ubuntu 22.04+, Debian 12+, or Rocky Linux 10+**, reachable over SSH with its initial password login
 - Ansible installed on **host machine** (the machine you run the playbook from)
 - `sshpass` on the host machine (needed once by the bootstrap playbook's password login)
 - `ansible.posix` and `community.general` collections
 
 ### 1. Server Pre-configuration
 
-The only manual step left is making sure you have an SSH key pair. Everything else - admin user, key deployment, disabling password logins - is automated by a one-time bootstrap playbook (run in [step 5](#5-run-the-ansible-playbook)).
+The only manual step left is making sure you have an SSH key pair. Everything else - admin user, key deployment, disabling password logins - is automated by a one-time bootstrap playbook (run in [step 5](#5-run-the-ansible-playbook)). Note that `ansible_user` must already exist on the server to log in initially; the bootstrap ensures `/bin/bash` and sudo/wheel membership but does not create the login user from scratch.
 
 #### Step 0: Make a ssh key (if needed)
 
@@ -158,7 +167,11 @@ ansible-galaxy collection install -r requirements.yml
 
 ### 3. Create inventory file
 
-Create a hosts.ini file in the project root:
+Copy the shipped example and edit it for your server. `hosts.ini` itself is gitignored, so your real hosts and keys never get committed:
+
+```bash
+cp examples/hosts.ini.example hosts.ini
+```
 
 `hosts.ini`
 
@@ -193,9 +206,15 @@ linux_baseline_tailscale_auth_key: ""        # Tailscale auth key for unattended
 
 > You can also set these variables in your inventory. Inventory values override the defaults. You then do not need to edit the role.
 >
-> If you change `linux_baseline_ssh_port` from the default `2222`, set it in your inventory as well (e.g. `linux_baseline_ssh_port=2223` in `hosts.ini`) so the readiness probe in `playbook.yml` probes the right port.
+> Inventory values override the role defaults. Play 1 reads the defaults without `vars_files` and probes the configured `linux_baseline_ssh_port`, the inventory `ansible_port` (when present), and port `22`; set `linux_baseline_ssh_port=2223` in `hosts.ini` to override the default. Set `linux_baseline_skip_ssh_probe: true`, or use `ProxyJump`/`ProxyCommand`, to bypass the raw TCP probe and go directly to `wait_for_connection`.
 
 > Note: with `linux_baseline_manage_user_ssh_key` left as `false` (the default), the user-creation and key-deploy steps are skipped. When set to `true`, both `linux_baseline_username` and `linux_baseline_pub_key` must be set.
+
+> To tune individual sysctl keys without wiping the baseline dict, override `linux_baseline_sysctl_overrides` in your inventory (e.g. `linux_baseline_sysctl_overrides: { kernel.sysrq: 1 }`). These are merged on top of `linux_baseline_sysctl_params` per-key.
+>
+> Changing `linux_baseline_ssh_port` later does not remove the old UFW/firewalld port rule by itself. Set `linux_baseline_previous_ssh_ports` in your inventory (for example `["2222"]`) and the firewall tasks delete those stale rules on the next run.
+>
+> Rocky 10's `chrony-4.8-2.el10` package has no `/etc/chrony.d` include directive in `/etc/chrony.conf` (it only has `sourcedir /run/chrony-dhcp`). The role therefore continues to manage `/etc/chrony.conf` on RedHat rather than writing an unused drop-in; `chrony.conf.j2` replaces the distribution pool with `linux_baseline_ntp_servers`. Debian/Ubuntu use `/etc/systemd/timesyncd.conf.d/99-baseline.conf`.
 
 ---
 
@@ -207,7 +226,7 @@ Run the bootstrap playbook **once** against the fresh server. It prompts for the
 ansible-playbook -i hosts.ini bootstrap.yml
 ```
 
-> Connect as the user you intend to keep on the server (`ansible_user` in your `hosts.ini`). The bootstrap run needs `sshpass` on your host machine.
+> Connect as the user you intend to keep on the server (`ansible_user` in your `hosts.ini`); it must already exist to log in initially. The bootstrap keeps SSH on the connection port (`ansible_port`, default 22) so port-22-only firewalls don't lock you out; `playbook.yml` moves it to `linux_baseline_ssh_port`. The bootstrap run needs `sshpass` on your host machine.
 
 Then run the baseline playbook with `-K` so Ansible asks for your sudo password once per run (Ansible caches it in memory for the whole run; sudoers on the server is never modified):
 
@@ -219,14 +238,14 @@ ansible-playbook -i hosts.ini playbook.yml -K
 
 | Tag       | What it does                   |
 | -----------| --------------------------------|
-| packages  | System update + base packages  |
+| packages  | System update + base packages; also reboots the host after a kernel update when `linux_baseline_reboot_on_kernel_update: true` (Debian via `/var/run/reboot-required`, RedHat via `needs-restarting -r`) |
 | ssh       | SSH hardening + key deployment + SELinux port labeling |
 | security  | ufw/firewalld, fail2ban, automatic updates |
 | tailscale | Mesh VPN service               |
 | kernel    | kernel hardening parameters (sysctl) |
 | system    | zram, swap file removal, crontab permissions, NTP time sync |
 
-> Tag-limited runs skip the base package install. On a fresh host, run `--tags packages` first so the packages each section needs are present.
+> Tag-limited runs skip the base package install. On a fresh host, run `--tags packages` first so the packages each section needs are present. Be careful with `--tags security` on a fresh host: it skips `tailscale.yml`, which will lock you out if `linux_baseline_expose_ssh_public` is `false` and the node isn't on a tailnet yet.
 
 ``` bash
 # Security hardening only
@@ -267,7 +286,7 @@ ansible-playbook -i hosts.ini playbook.yml -K --skip-tags system
 
 ## Testing
 
-This playbook is tested using [Molecule](https://ansible.readthedocs.io/projects/molecule/) with podman as the container driver. Tests run automatically on every push via GitHub Actions.
+This playbook is tested using [Molecule](https://ansible.readthedocs.io/projects/molecule/) with podman as the container driver. Tests run automatically on every push via GitHub Actions. `molecule test` also converges a second time and fails if that run reports changes, so idempotence is verified, not just first-run posture. See [CONTRIBUTING.md](./CONTRIBUTING.md) for the local commands.
 
 [![Molecule CI](https://github.com/tanvir-glide/ansible-linux-baseline/actions/workflows/molecule.yml/badge.svg)](https://github.com/tanvir-glide/ansible-linux-baseline/actions/workflows/molecule.yml)
 
@@ -277,6 +296,7 @@ This playbook is tested using [Molecule](https://ansible.readthedocs.io/projects
 | ----------------| --------|
 | Debian 12      | ✅      |
 | Ubuntu 22.04   | ✅      |
+| Ubuntu 24.04   | ✅      |
 | Rocky Linux 10 | ✅      |
 
 

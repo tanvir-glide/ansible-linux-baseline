@@ -7,7 +7,7 @@ driver:
 
 platforms:
   - name: rocky-instance
-    image: docker.io/geerlingguy/docker-rockylinux10-ansible:latest
+    image: docker.io/geerlingguy/docker-rockylinux10-ansible@sha256:c45383a8fd6b3911d735792ca8680be7ca563f228172fa4804b5b0134328e57c
     pre_build_image: true
     privileged: true
     command: /usr/sbin/init
@@ -33,3 +33,7 @@ provisioner:
 
 verifier:
   name: ansible
+
+# Molecule runs converge twice by default in 'molecule test' and fails
+# if the second run reports changes. is_default_sequence stays true so
+# idempotence is checked on every CI run for this scenario.

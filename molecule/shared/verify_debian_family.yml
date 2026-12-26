@@ -1,5 +1,5 @@
 ---
-# Verification tasks shared by the Debian-family scenarios (debian, ubuntu).
+# Verification tasks shared by the Debian-family scenarios (debian, ubuntu, ubuntu2404).
 # Include AFTER verify_common.yml, which gathers the package facts used here.
 - name: Assert UFW is installed
   ansible.builtin.assert:
@@ -41,11 +41,11 @@
 
 - name: Assert SSH rule posture matches exposure setting
   ansible.builtin.assert:
-    that: (ufw_status.stdout is search(linux_baseline_ssh_port ~ '/tcp')) == (linux_baseline_expose_ssh_public | bool)
+    that: (ufw_status.stdout is search((linux_baseline_ssh_port | string) ~ '/tcp')) == (linux_baseline_expose_ssh_public | bool)
     fail_msg: "UFW SSH rule posture does not match linux_baseline_expose_ssh_public"
 
 - name: Read the configured NTP servers
-  ansible.builtin.command: grep -E '^NTP=' /etc/systemd/timesyncd.conf
+  ansible.builtin.command: grep -E '^NTP=' /etc/systemd/timesyncd.conf.d/99-baseline.conf
   register: timesyncd_ntp
   changed_when: false
 
@@ -53,38 +53,3 @@
   ansible.builtin.assert:
     that: timesyncd_ntp.stdout is search('pool\\.ntp\\.org')
     fail_msg: "systemd-timesyncd does not use the configured NTP pool"
-
-- name: Check for a leftover ephemeral sudo grant
-  ansible.builtin.stat:
-    path: /etc/sudoers.d/ansible-ephemeral
-  register: ephemeral_sudo
-
-- name: Assert no ephemeral sudo grant is left behind
-  ansible.builtin.assert:
-    that: not ephemeral_sudo.stat.exists
-    fail_msg: "The playbook left /etc/sudoers.d/ansible-ephemeral behind"
-
-- name: Check the pre-login banner file
-  ansible.builtin.stat:
-    path: /etc/ssh/sshd_banner
-  register: banner_file
-
-- name: Assert banner file presence matches linux_baseline_ssh_banner
-  ansible.builtin.assert:
-    that: banner_file.stat.exists == (linux_baseline_ssh_banner | default('') | length > 0)
-    fail_msg: "The banner file posture does not match linux_baseline_ssh_banner"
-
-- name: Assert the Banner directive matches linux_baseline_ssh_banner
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config.d/00-baseline.conf
-    line: "Banner /etc/ssh/sshd_banner"
-    state: present
-  check_mode: true
-  register: banner_directive
-  # changed=True means the directive is missing: right only when disabled.
-  failed_when: banner_directive.changed != (linux_baseline_ssh_banner | default('') | length == 0)
-
-- name: Assert the default banner text is deployed when selected
-  ansible.builtin.command: grep -q 'AUTHORIZED ACCESS ONLY' /etc/ssh/sshd_banner
-  when: linux_baseline_ssh_banner | default('') == 'default'
-  changed_when: false

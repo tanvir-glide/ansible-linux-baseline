@@ -7,7 +7,7 @@ driver:
 
 platforms:
   - name: debian-instance
-    image: docker.io/geerlingguy/docker-debian12-ansible:latest
+    image: docker.io/geerlingguy/docker-debian12-ansible@sha256:05173bf02b7089a89f76c12922250d06c9de88f73d267e2ff96fe01173491b53
     pre_build_image: true
     privileged: true
     command: /lib/systemd/systemd
@@ -36,3 +36,7 @@ provisioner:
 
 verifier:
   name: ansible
+
+# Molecule runs converge twice by default in 'molecule test' and fails
+# if the second run reports changes. is_default_sequence stays true so
+# idempotence is checked on every CI run for this scenario.
